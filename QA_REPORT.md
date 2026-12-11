@@ -85,13 +85,21 @@ CI status is recorded from the GitHub Actions run of the commit that contains
 this report. See the *Actions* tab of the repository for the authoritative,
 current logs.
 
+History on the development branch:
+
+* Run 48859978820 (commit `3687217`): lint ✅, security ✅, **tests ❌** — 1 failure
+  on Windows (`test_layout_fits_minimum_size`, 1410 px > 1100 px; bug #12), build skipped.
+* Run 48862367170 (commit `a11ef0a`, Russian UI + layout fix): all jobs green:
+
 | Job | Status |
 |---|---|
-| lint (Windows) | pending first CI run |
-| test (Windows) | pending first CI run |
-| security | pending first CI run |
-| build (Windows EXE + smoke tests) | pending first CI run |
-| release | not run (requires manual dispatch on `main`) |
+| Lint & structure (Windows) | ✅ success |
+| Tests & coverage (Windows) | ✅ success |
+| Secret scanning & dependency audit | ✅ success |
+| Windows x64 build & EXE validation (one-folder + one-file, PE/x64 check, FileVersion/ProductVersion 1.0.0, frozen self-test incl. `ui_language`, `--version`, GUI start) | ✅ success |
+| Publish GitHub Release | skipped (only runs on manual dispatch on `main`) |
+
+The release run on `main` repeats every validation job before publishing.
 
 ## 7. Manual testing
 
@@ -109,5 +117,6 @@ rendered screenshots (offscreen Qt platform).
 
 ## 9. Release readiness
 
-**Not yet released.** Release readiness requires all CI jobs in §6 to pass on
-`main`, followed by a manual `workflow_dispatch` with version `1.0.0`.
+All validation jobs passed on Windows (§6). Release `v1.0.0` is published by a
+`workflow_dispatch` on `main`, which re-runs lint, tests, security and the
+Windows build and publishes only if every job succeeds.
