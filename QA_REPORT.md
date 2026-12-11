@@ -1,0 +1,109 @@
+# QA Report – Bitwarden Organizer
+
+| | |
+|---|---|
+| Version | 1.0.0 |
+| Report date | 2026-12-11 |
+| Data used | Synthetic fixtures only (`tests/fixtures/`, `app/resources/sample_vault.json`) |
+
+This report separates what was **actually executed** from what is **delegated to
+CI**. Nothing below claims manual testing that did not happen.
+
+## 1. Environments
+
+| Environment | What ran there |
+|---|---|
+| Linux x86-64 dev container, Python 3.13.18, PySide6 6.12.1, Qt offscreen platform | Full pytest suite, coverage, Ruff, Gitleaks, pip-audit, actionlint, structure validation, PyInstaller one-file build of the Linux binary + its `--self-test` and `--version` |
+| GitHub Actions `windows-latest`, Python 3.13 | Lint, full test suite, one-folder + one-file Windows x64 builds, EXE validation and smoke tests (see §6) |
+
+## 2. Tests executed (local, Linux)
+
+| Suite | Tests | Result |
+|---|---:|---|
+| `test_importer.py` – import, validation, encrypted/empty/invalid/BOM/non-UTF-8, missing fields, duplicate ids, org export, 5 000-item performance | 26 | pass |
+| `test_exporter.py` – identity export, pending/rejected not applied, rename/move/category/delete, secret preservation, atomic write, source protection (path, relative path, symlink), re-import, org export, validation | 15 | pass |
+| `test_categorizer.py` – 13 default categories, 14 domain rules, keyword/folder/e-mail signals, password never used, custom rules, domain helpers | 26 | pass |
+| `test_duplicates.py` – exact, likely, similar, different users, types, passwords ignored, same id, deleted items | 10 | pass |
+| `test_passkeys.py` – detection, incomplete records, unknown records, key material never exposed, no fabrication | 6 | pass |
+| `test_review.py` – rename examples, review approve/reject/edit/remove/undo/replace/validation | 23 | pass |
+| `test_settings.py` – settings persistence/validation, dashboard statistics | 7 | pass |
+| `test_security.py` – no network imports, runtime socket guard, no secrets in logs/report, redaction, file permissions, temp cleanup, fixtures synthetic, `.gitignore`, no tracked vault exports | 12 | pass |
+| `test_gui.py` – window, all 8 nav buttons, empty states, dashboard numbers, quick actions, search/filters/sort, no secrets rendered, details + manual proposals, rename queue/edit, review workflow, duplicate deletion guard + confirmation, categories + custom rule dialog, passkeys, settings, GUI export integrity, source refusal, import errors, file dialogs, min-size layout, responsiveness during 8 000-item import, self-test, `--version` | 24 | pass |
+| **Total** | **149** | **149 passed, 0 failed, 0 skipped** |
+
+Coverage (branch coverage, `app/`): **93 %** (CI gate: ≥ 85 %).
+Uncovered code is mainly modal dialog wrappers (replaced by stubs in tests) and
+code executed inside worker threads, which coverage does not trace.
+
+## 3. Static analysis & security checks (local)
+
+| Check | Result |
+|---|---|
+| `ruff check .` (E, F, W, I, B, UP, N, S/bandit, BLE, C4, SIM, RUF) | pass |
+| `ruff format --check .` | pass |
+| `tools/validate_structure.py` | pass |
+| Gitleaks 8.30.1 `dir` scan with and without allowlist | no leaks |
+| Gitleaks canary (planted fake token in a scratch folder) | detected – scanner confirmed working |
+| `pip-audit` on `requirements.txt` + `requirements-dev.txt` | no known vulnerabilities |
+| actionlint 1.7.12 on `ci-cd.yml` | pass |
+
+## 4. Bugs discovered and fixed
+
+| # | Severity | Bug | Root cause | Fix | Regression test |
+|---|---|---|---|---|---|
+| 1 | Medium | A card named "Visa" was categorised as *Government* | keyword `visa` (Government) matched the card brand before the card fallback ran | payment cards default to Finance unless a domain rule matches | `test_card_defaults_to_finance` |
+| 2 | Medium | All Items: after proposing a change, the selection was lost, so a second proposal on the same item silently did nothing | review change triggered a full model reset | status/category cells are updated in place, selection kept | `test_details_and_manual_proposals` |
+| 3 | Medium | Duplicates kind filter showed no groups | enum stored in `QVariant` came back as `str`, identity comparison failed | compare enum values | `test_duplicates_mark_for_deletion` |
+| 4 | Medium | Window could not shrink to 1100×700 (Review toolbar 1119 px, Passkeys 852×758 px) | too many controls on one row; oversized stat cards/tables | split toolbar into two rows, compact cards and table minimums | `test_layout_fits_minimum_size` |
+| 5 | Low | Dashboard Recent Activity painted stale rows on top of new ones | `deleteLater()` without hiding/unparenting | `clear_layout()` helper hides and detaches widgets | visual check (screenshots) |
+| 6 | Low | Activity order showed "Import warning" above "Import completed" | insertion order | newest summary event inserted last | `test_dashboard_stats_match_data` |
+| 7 | Low | "Microsoft acc 2" (login.live.com) categorised as Email; Gmail as Software | rule domain specificity | host-specific rules (e.g. `mail.google.com`, `login.live.com`) win over broad ones | `test_domain_rules` |
+| 8 | Low | Smart Rename dropped separators ("Slack - Acme" → "Slack Acme") | tokenizer stripped `-` tokens | separators preserved | `test_rename_examples` |
+| 9 | Low | Rename checkboxes invisible when unchecked | no QSS indicator style for item views | indicator styles added | visual check |
+| 10 | Low | Fixture generator not reproducible | used `hash()` (randomised) | `zlib.crc32` | regenerated fixtures identical |
+| 11 | Low | Deprecation warnings from `QSortFilterProxyModel.invalidateFilter()` (Qt 6.12) | API deprecated | use `beginFilterChange()/endFilterChange()` when available | test run shows 0 warnings |
+
+## 5. Build verification
+
+| Build | Where | Result |
+|---|---|---|
+| PyInstaller one-file **Linux** binary (spec validation) | local | built; `--self-test` passed (21/21 checks, frozen=true); `--version` → `Bitwarden Organizer 1.0.0` |
+| PyInstaller one-folder **Windows x64** + self-test | GitHub Actions | see §6 |
+| PyInstaller one-file **Windows x64** `dist/BitwardenOrganizer.exe` + PE/x64/version checks + self-test + `--version` + 20 s GUI start | GitHub Actions | see §6 |
+
+The Windows EXE cannot be built or executed in the Linux development
+container; its build and execution are performed exclusively by the
+`build` job on `windows-latest`.
+
+## 6. CI results
+
+CI status is recorded from the GitHub Actions run of the commit that contains
+this report. See the *Actions* tab of the repository for the authoritative,
+current logs.
+
+| Job | Status |
+|---|---|
+| lint (Windows) | pending first CI run |
+| test (Windows) | pending first CI run |
+| security | pending first CI run |
+| build (Windows EXE + smoke tests) | pending first CI run |
+| release | not run (requires manual dispatch on `main`) |
+
+## 7. Manual testing
+
+No interactive, hands-on testing on a physical Windows 11 machine has been
+performed. GUI behaviour was verified through automated pytest-qt tests and
+rendered screenshots (offscreen Qt platform).
+
+## 8. Remaining known issues / risks
+
+* The EXE is not code-signed (SmartScreen warning on first launch).
+* Windows-specific rendering (Segoe UI font metrics, DPI scaling) is only
+  validated by the CI smoke tests, not by visual inspection on Windows.
+* Domain grouping uses a built-in suffix list rather than the full Public
+  Suffix List.
+
+## 9. Release readiness
+
+**Not yet released.** Release readiness requires all CI jobs in §6 to pass on
+`main`, followed by a manual `workflow_dispatch` with version `1.0.0`.
