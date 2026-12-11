@@ -1,0 +1,38 @@
+[project]
+name = "bitwarden-organizer"
+dynamic = ["version"]
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "BLE", "C4", "SIM", "RUF"]
+ignore = [
+    "S101",    # assert is fine in tests
+    "S603", "S607",  # subprocess with fixed git args in tests
+    "RUF001", "RUF002", "RUF003",  # intentional typographic characters in UI text
+    "SIM105",
+    "RUF005",  # list concatenation is clearer in places
+    "RUF059",  # unused tuple-unpacked names in tests
+    "UP042",   # (str, Enum) kept for readability
+    "N818",    # ImportErrorBW name is part of the public API
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S108", "N802"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+qt_api = "pyside6"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+skip_empty = true
+show_missing = true

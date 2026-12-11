@@ -1,0 +1,2 @@
+# Runtime dependencies (pinned for reproducible builds)
+PySide6-Essentials==6.12.1

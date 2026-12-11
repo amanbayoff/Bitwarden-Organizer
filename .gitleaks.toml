@@ -1,0 +1,13 @@
+# Gitleaks configuration: default rules + allowlist for clearly SYNTHETIC test values.
+# Synthetic fixture secrets all start with "synthetic-" (enforced by tests/test_security.py).
+title = "Bitwarden Organizer gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test data markers"
+regexes = [
+    '''synthetic-[A-Za-z0-9_.!-]*''',
+    '''SYNTHETICSECRET''',
+]
