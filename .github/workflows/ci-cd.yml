@@ -1,0 +1,374 @@
+name: CI/CD
+
+# CI runs on every push and on pull requests targeting main.
+# A GitHub Release is published ONLY from a manual "Run workflow" (workflow_dispatch)
+# with a version input, and ONLY after every validation job has passed.
+on:
+  push:
+    branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (semantic version, e.g. 1.0.0). Must equal app/version.py"
+        required: true
+        type: string
+      dry_run:
+        description: "Run every gate and build, but do not publish the release"
+        required: false
+        default: false
+        type: boolean
+
+# Least privilege by default; only the release job gets contents: write.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  PYTHON_VERSION: "3.13"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUTF8: "1"
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Release-only: validate the requested version before anything is built.
+  # ---------------------------------------------------------------------------
+  version:
+    name: Validate release version
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: check
+        name: Check semver, app version and tag availability
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V="${INPUT_VERSION#v}"
+          if ! [[ "$V" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$INPUT_VERSION' is not a valid semantic version (MAJOR.MINOR.PATCH)"; exit 1
+          fi
+          APP_V=$(python3 -c "import re;print(re.search(r'__version__\s*=\s*\"([^\"]+)\"',open('app/version.py').read()).group(1))")
+          if [ "$V" != "$APP_V" ]; then
+            echo "::error::Requested $V but app/version.py is $APP_V. Bump app/version.py first."; exit 1
+          fi
+          TAG="v$V"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists. Releases are never overwritten."; exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Releases are never overwritten."; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release $TAG is valid and available."
+
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Lint & structure (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check . --output-format=github
+      - name: Ruff format check
+        run: ruff format --check .
+      - name: Validate project structure
+        run: python tools/validate_structure.py
+
+  # ---------------------------------------------------------------------------
+  test:
+    name: Tests & coverage (Windows)
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run pytest with coverage
+        run: >
+          python -m pytest -q
+          --cov=app --cov-report=term --cov-report=xml:coverage.xml
+          --cov-fail-under=85
+          --junitxml=junit.xml
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results
+          path: |
+            coverage.xml
+            junit.xml
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  security:
+    name: Secret scanning & dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # full history for secret scanning
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install Gitleaks (checksum verified)
+        run: |
+          set -euo pipefail
+          URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o gitleaks.tgz "$URL"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          ./gitleaks version
+      - name: Gitleaks - full git history
+        run: ./gitleaks git --config .gitleaks.toml --redact --verbose --exit-code 1 .
+      - name: Gitleaks - working tree
+        run: ./gitleaks dir --config .gitleaks.toml --redact --verbose --exit-code 1 .
+      - name: Block personal vault exports
+        run: |
+          set -euo pipefail
+          bad=0
+          while IFS= read -r f; do
+            if grep -q '"items"' "$f" && ! grep -q 'SYNTHETIC' "$f"; then
+              echo "::error file=$f::Looks like a real vault export (no SYNTHETIC marker)"; bad=1
+            fi
+          done < <(git ls-files '*.json')
+          exit $bad
+      - name: Dependency vulnerability audit (pip-audit)
+        run: |
+          python -m pip install pip-audit==2.10.1
+          pip-audit -r requirements.txt -r requirements-dev.txt --progress-spinner off --strict
+
+  # ---------------------------------------------------------------------------
+  build:
+    name: Windows x64 build & EXE validation
+    needs: [lint, test, security]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install build dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Read application version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = python -c "from app.version import __version__; print(__version__)"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "App version: $v"
+
+      - name: PyInstaller one-folder (intermediate validation build)
+        shell: pwsh
+        env:
+          BWO_BUILD_MODE: onedir
+        run: pyinstaller --noconfirm --clean --distpath dist/onedir --workpath build/onedir BitwardenOrganizer.spec
+
+      - name: Smoke test one-folder build
+        shell: pwsh
+        run: |
+          $exe = "dist/onedir/BitwardenOrganizer/BitwardenOrganizer.exe"
+          if (!(Test-Path $exe)) { throw "one-folder EXE missing" }
+          $p = Start-Process -FilePath $exe -ArgumentList "--self-test","--report","selftest-onedir.json" -Wait -PassThru
+          Get-Content selftest-onedir.json
+          if ($p.ExitCode -ne 0) { throw "one-folder self-test failed ($($p.ExitCode))" }
+
+      - name: PyInstaller one-file (distribution build)
+        shell: pwsh
+        env:
+          BWO_BUILD_MODE: onefile
+        run: pyinstaller --noconfirm --clean --distpath dist --workpath build/onefile BitwardenOrganizer.spec
+
+      - name: Verify EXE exists, is non-empty and is a PE x64 binary
+        shell: pwsh
+        run: |
+          $exe = "dist/BitwardenOrganizer.exe"
+          if (!(Test-Path $exe)) { throw "dist/BitwardenOrganizer.exe was not produced" }
+          $size = (Get-Item $exe).Length
+          Write-Host "EXE size: $([math]::Round($size/1MB,1)) MB"
+          if ($size -lt 10MB) { throw "EXE is unexpectedly small ($size bytes)" }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Not a PE executable" }
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+          if ($machine -ne 0x8664) { throw ("Not x64 (machine=0x{0:X})" -f $machine) }
+          $info = (Get-Item $exe).VersionInfo
+          Write-Host "FileVersion: $($info.FileVersion)  ProductVersion: $($info.ProductVersion)"
+          if ($info.ProductVersion -ne "${{ steps.ver.outputs.version }}") { throw "EXE version mismatch" }
+
+      - name: Smoke test one-file EXE (self-test, synthetic data)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/BitwardenOrganizer.exe" -ArgumentList "--self-test","--report","selftest-onefile.json" -Wait -PassThru
+          Get-Content selftest-onefile.json
+          if ($p.ExitCode -ne 0) { throw "one-file self-test failed ($($p.ExitCode))" }
+          $r = Get-Content selftest-onefile.json | ConvertFrom-Json
+          if (-not $r.passed -or -not $r.frozen) { throw "self-test report not passed/frozen" }
+          if ($r.app_version -ne "${{ steps.ver.outputs.version }}") { throw "version mismatch in self-test" }
+
+      - name: Smoke test --version
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/BitwardenOrganizer.exe" -ArgumentList "--version","--report","version.txt" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "--version failed" }
+          $t = Get-Content version.txt
+          Write-Host $t
+          if ($t -notmatch [regex]::Escape("${{ steps.ver.outputs.version }}")) { throw "version text mismatch" }
+
+      - name: Smoke test interactive GUI start (stays alive 20 s, no crash)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/BitwardenOrganizer.exe" -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { throw "GUI exited early with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "GUI process was running after 20 s - OK"
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item dist/BitwardenOrganizer.exe release/
+          Copy-Item QA_REPORT.md release/
+          $stage = "build/zip/BitwardenOrganizer"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item dist/BitwardenOrganizer.exe, README.md, QA_REPORT.md $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath release/BitwardenOrganizer.zip -Force
+          Push-Location release
+          $lines = foreach ($f in "BitwardenOrganizer.exe", "BitwardenOrganizer.zip", "QA_REPORT.md") {
+            "{0}  {1}" -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(), $f
+          }
+          $lines | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+          Copy-Item selftest-onefile.json release/selftest-report.json
+
+      - name: Verify release assets
+        shell: pwsh
+        run: |
+          foreach ($f in "BitwardenOrganizer.exe","BitwardenOrganizer.zip","SHA256SUMS.txt","QA_REPORT.md") {
+            $path = "release/$f"
+            if (!(Test-Path $path) -or (Get-Item $path).Length -eq 0) { throw "Missing or empty asset: $f" }
+          }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: BitwardenOrganizer-windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # Publishes only on workflow_dispatch, only when ALL gates passed.
+  # ---------------------------------------------------------------------------
+  release:
+    name: Publish GitHub Release
+    needs: [version, lint, test, security, build]
+    if: >-
+      github.event_name == 'workflow_dispatch' && !inputs.dry_run &&
+      needs.version.result == 'success' && needs.lint.result == 'success' &&
+      needs.test.result == 'success' && needs.security.result == 'success' &&
+      needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: BitwardenOrganizer-windows-x64
+          path: release
+      - name: Verify assets and checksums
+        working-directory: release
+        run: |
+          set -euo pipefail
+          for f in BitwardenOrganizer.exe BitwardenOrganizer.zip SHA256SUMS.txt QA_REPORT.md selftest-report.json; do
+            test -s "$f" || { echo "::error::missing asset $f"; exit 1; }
+          done
+          sha256sum -c SHA256SUMS.txt
+          python3 -c "import json,sys;r=json.load(open('selftest-report.json'));sys.exit(0 if r['passed'] and r['app_version']=='${{ needs.version.outputs.version }}' else 1)"
+      - name: Re-check that the tag is still free
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists"; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists"; exit 1
+          fi
+      - name: Write release notes
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          {
+            echo "## Bitwarden Organizer v$V"
+            echo
+            echo "Local-first Windows desktop organizer for Bitwarden JSON exports."
+            echo
+            echo "### Downloads"
+            echo "- **BitwardenOrganizer.exe** - portable Windows 11 x64 app (no installation, no Python required)"
+            echo "- **BitwardenOrganizer.zip** - EXE + README + QA report"
+            echo "- **SHA256SUMS.txt** - checksums"
+            echo "- **QA_REPORT.md** - quality assurance report"
+            echo
+            echo "### Validation gates passed"
+            echo "Ruff lint/format, pytest + coverage, Gitleaks secret scan, pip-audit, Windows one-folder and one-file builds, PE/x64/version checks, built-in self-test of the packaged EXE, GUI start test."
+            echo
+            echo "### Checksums (SHA-256)"
+            echo '```'
+            cat release/SHA256SUMS.txt
+            echo '```'
+            echo
+            echo "> The EXE is not code-signed; Windows SmartScreen may show a warning on first start."
+          } > notes.md
+      - name: Create release (fails if tag exists; never overwrites)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Bitwarden Organizer $TAG" \
+            --notes-file notes.md \
+            --generate-notes \
+            release/BitwardenOrganizer.exe \
+            release/BitwardenOrganizer.zip \
+            release/SHA256SUMS.txt \
+            release/QA_REPORT.md
