@@ -303,7 +303,9 @@ def main() -> None:
         + "\n",
         encoding="utf-8",
     )
-    (fx / "invalid.json").write_text('{"encrypted": false, "items": [\n', encoding="utf-8")
+    (fx / "invalid.json").write_text(
+        '{"_fixture_notice": "SYNTHETIC", "encrypted": false, "items": [\n', encoding="utf-8"
+    )
     (fx / "empty.json").write_text("", encoding="utf-8")
     print("fixtures written")
 
