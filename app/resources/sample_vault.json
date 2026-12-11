@@ -1,0 +1,1048 @@
+{
+  "encrypted": false,
+  "_fixture_notice": "SYNTHETIC TEST DATA - not a real vault",
+  "folders": [
+    {
+      "id": "b984cbd0-5706-5d85-bbfc-db98aa2a2d03",
+      "name": "Social"
+    },
+    {
+      "id": "d25f077e-ff04-5a4c-a88a-123d9cf6dd1a",
+      "name": "Work"
+    },
+    {
+      "id": "3e019566-f1c3-57c9-88b6-48c73b909aa4",
+      "name": "Banking"
+    }
+  ],
+  "items": [
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-google.com login"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "0da37b98-63e2-5e7b-b6a3-9e5dec785350",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "google.com login",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [
+          {
+            "credentialId": "synthetic-cred-google.com",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "synthetic-key-google.com",
+            "rpId": "google.com",
+            "userHandle": "synthetic-handle-google.com",
+            "userName": "alice@example.com",
+            "counter": "0",
+            "rpName": "Google",
+            "userDisplayName": "alice@example.com",
+            "discoverable": "true",
+            "creationDate": "2025-01-15T12:00:00.000Z"
+          }
+        ],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://accounts.google.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-3496",
+        "totp": "otpauth://totp/Example:synthetic?secret=SYNTHETICSECRET"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Google"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "d595259f-d5d7-5814-9c3d-b891a21abbd1",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Google",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://accounts.google.com/"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-3047",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-INSTAGRAM ACCOUNT"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "e45395fb-c123-56f5-a7ce-1abdbee3b684",
+      "organizationId": null,
+      "folderId": "b984cbd0-5706-5d85-bbfc-db98aa2a2d03",
+      "type": 1,
+      "reprompt": 0,
+      "name": "INSTAGRAM ACCOUNT",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.instagram.com/"
+          }
+        ],
+        "username": "alice.example",
+        "password": "synthetic-pw-8388",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-fb personal"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "9602a3d7-8200-5c9a-8e61-10bcd0268b56",
+      "organizationId": null,
+      "folderId": "b984cbd0-5706-5d85-bbfc-db98aa2a2d03",
+      "type": 1,
+      "reprompt": 0,
+      "name": "fb personal",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://facebook.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-5636",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Facebook personal"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "6269e2f1-93e5-5c3c-a4a5-e349b543b0be",
+      "organizationId": null,
+      "folderId": "b984cbd0-5706-5d85-bbfc-db98aa2a2d03",
+      "type": 1,
+      "reprompt": 0,
+      "name": "Facebook personal",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://m.facebook.com/login"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-4498",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Microsoft acc 2"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "a8d460fb-d4fe-5643-8f57-629afaf7e03f",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Microsoft acc 2",
+      "notes": null,
+      "favorite": false,
+      "fields": [
+        {
+          "name": "Recovery code",
+          "value": "synthetic-recovery-1",
+          "type": 1,
+          "linkedId": null
+        },
+        {
+          "name": "Hint",
+          "value": "synthetic-hint",
+          "type": 0,
+          "linkedId": null
+        }
+      ],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://login.live.com"
+          }
+        ],
+        "username": "bob@example.org",
+        "password": "synthetic-pw-9293",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-GitHub"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "cb3f71cf-e9a9-5699-9e00-ce5d4d218b29",
+      "organizationId": null,
+      "folderId": "d25f077e-ff04-5a4c-a88a-123d9cf6dd1a",
+      "type": 1,
+      "reprompt": 0,
+      "name": "GitHub",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [
+          {
+            "credentialId": "synthetic-cred-github.com",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "synthetic-key-github.com",
+            "rpId": "github.com",
+            "userHandle": "synthetic-handle-github.com",
+            "userName": "dev@example.net",
+            "counter": "0",
+            "rpName": "Github",
+            "userDisplayName": "dev@example.net",
+            "discoverable": "true",
+            "creationDate": "2025-01-15T12:00:00.000Z"
+          }
+        ],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://github.com/login"
+          }
+        ],
+        "username": "dev@example.net",
+        "password": "synthetic-pw-2479",
+        "totp": "otpauth://totp/Example:synthetic?secret=SYNTHETICSECRET"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-github work"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "96731c2d-d0ec-5d89-bee2-1d2a15a005c6",
+      "organizationId": null,
+      "folderId": "d25f077e-ff04-5a4c-a88a-123d9cf6dd1a",
+      "type": 1,
+      "reprompt": 0,
+      "name": "github work",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://github.com"
+          }
+        ],
+        "username": "dev@example.net",
+        "password": "synthetic-pw-7231",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Chase Bank"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "e6273ce0-52bf-541d-8ce2-00855ba57afd",
+      "organizationId": null,
+      "folderId": "3e019566-f1c3-57c9-88b6-48c73b909aa4",
+      "type": 1,
+      "reprompt": 0,
+      "name": "Chase Bank",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://secure.chase.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-0175",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-PayPal"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "915de4f0-6691-5e87-a3bd-22f308df012f",
+      "organizationId": null,
+      "folderId": "3e019566-f1c3-57c9-88b6-48c73b909aa4",
+      "type": 1,
+      "reprompt": 0,
+      "name": "PayPal",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.paypal.com/signin"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-2234",
+        "totp": null
+      },
+      "collectionIds": null,
+      "customVendorField": {
+        "nested": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Netflix"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "bba72a21-1c79-5662-be29-47c8dc3adcec",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Netflix",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.netflix.com"
+          }
+        ],
+        "username": "family@example.com",
+        "password": "synthetic-pw-2231",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Netflix"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "8b9a1da4-f070-527d-9c8d-a5076b252741",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Netflix",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.netflix.com"
+          }
+        ],
+        "username": "family@example.com",
+        "password": "synthetic-pw-2231",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Spotify"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "30749155-3976-538c-90a7-300189fe2836",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Spotify",
+      "notes": "synthetic-note-spotify",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://open.spotify.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-3060",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Amazon"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "5b3a7139-fc0e-5bf9-a3ca-177ab5591d72",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Amazon",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.amazon.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-0497",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Coursera"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "c31692b7-1fa7-5a18-b1cd-b42b3c259dfb",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Coursera",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.coursera.org"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-4949",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Slack - Acme"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "215343a2-434b-5b65-9d3c-3303bfac6f20",
+      "organizationId": null,
+      "folderId": "d25f077e-ff04-5a4c-a88a-123d9cf6dd1a",
+      "type": 1,
+      "reprompt": 0,
+      "name": "Slack - Acme",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://acme-example.slack.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-7170",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Dropbox"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "47c31f2a-e0af-5962-9c16-e2b595f448e0",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Dropbox",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.dropbox.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-4214",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Discord"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "f54a17fc-811c-5d23-95e7-46538a39d3ea",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Discord",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://discord.com/login"
+          }
+        ],
+        "username": "alice.example",
+        "password": "synthetic-pw-3644",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-gov portal"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "60701042-691c-5d96-b450-86de69558334",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "gov portal",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://www.gov.uk/sign-in"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-8434",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Gmail"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "1e509183-e3ce-53da-a3d8-80ae9ef9dde8",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Gmail",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://mail.google.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-7680",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Proton Mail"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "1031d00f-cc8a-5c9e-83c2-364c3f659638",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Proton Mail",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://account.proton.me"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-6698",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Old passkey site"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "51b8f82b-d35f-54bc-af51-da162917aa07",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Old passkey site",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [
+          {
+            "credentialId": "synthetic-cred-webauthn.example.com",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": null,
+            "rpId": "webauthn.example.com",
+            "userHandle": "synthetic-handle-webauthn.example.com",
+            "userName": "alice@example.com",
+            "counter": "0",
+            "rpName": "Webauthn",
+            "userDisplayName": "alice@example.com",
+            "discoverable": "true",
+            "creationDate": "2025-01-15T12:00:00.000Z"
+          }
+        ],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://webauthn.example.com"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-6712",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-my router"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "b1e2ec6a-095e-5a92-8632-57752a172a10",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "my router",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "http://192.168.1.1"
+          }
+        ],
+        "username": "admin",
+        "password": "synthetic-pw-0684",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "8ef42bfe-7af4-5758-adab-24b02b2df7c9",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Random thing",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [],
+        "username": "",
+        "password": null,
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-YubiKey passkey backup"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "d1164ff4-5ea8-5a36-bba5-aab491fb65de",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "YubiKey passkey backup",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-7679",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-android app"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "b741306a-d144-552a-a669-f3954cfcd631",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "android app",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "androidapp://com.example.synthetic"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-1218",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "id": "53455844-9c88-541e-bb80-6046ff681d11",
+      "organizationId": null,
+      "folderId": null,
+      "type": 2,
+      "reprompt": 0,
+      "name": "Wi-Fi notes",
+      "notes": "synthetic-note-wifi",
+      "favorite": true,
+      "secureNote": {
+        "type": 0
+      },
+      "collectionIds": null,
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "passwordHistory": null,
+      "fields": []
+    },
+    {
+      "id": "8a4f1aa2-5e4b-5ab5-bea8-738148ceaead",
+      "organizationId": null,
+      "folderId": "3e019566-f1c3-57c9-88b6-48c73b909aa4",
+      "type": 3,
+      "reprompt": 1,
+      "name": "Visa Card",
+      "notes": null,
+      "favorite": false,
+      "card": {
+        "cardholderName": "Alice Example",
+        "brand": "Visa",
+        "number": "synthetic-4111111111111111",
+        "expMonth": "1",
+        "expYear": "2030",
+        "code": "synthetic-123"
+      },
+      "collectionIds": null,
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "passwordHistory": null,
+      "fields": []
+    },
+    {
+      "id": "8c2801e7-5178-5833-bdfe-458659cd8ab1",
+      "organizationId": null,
+      "folderId": null,
+      "type": 4,
+      "reprompt": 0,
+      "name": "Personal identity",
+      "notes": null,
+      "favorite": false,
+      "identity": {
+        "title": "Ms",
+        "firstName": "Alice",
+        "middleName": null,
+        "lastName": "Example",
+        "address1": "1 Example Street",
+        "address2": null,
+        "address3": null,
+        "city": "Exampleville",
+        "state": null,
+        "postalCode": "00000",
+        "country": "EX",
+        "company": null,
+        "email": "alice@example.com",
+        "phone": "000-0000",
+        "ssn": "synthetic-ssn",
+        "username": "alice",
+        "passportNumber": "synthetic-passport",
+        "licenseNumber": "synthetic-license"
+      },
+      "collectionIds": null,
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "passwordHistory": null,
+      "fields": [],
+      "attachments": [
+        {
+          "id": "synthetic-attachment",
+          "fileName": "scan.pdf",
+          "size": "1024",
+          "sizeName": "1 KB",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "a2671669-9cf4-503d-8bb1-2e1d947378c3",
+      "organizationId": null,
+      "folderId": "d25f077e-ff04-5a4c-a88a-123d9cf6dd1a",
+      "type": 5,
+      "reprompt": 0,
+      "name": "Deploy SSH key",
+      "notes": null,
+      "favorite": false,
+      "sshKey": {
+        "privateKey": "synthetic-private-key",
+        "publicKey": "synthetic-pub",
+        "keyFingerprint": "SHA256:synthetic"
+      },
+      "collectionIds": null,
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "passwordHistory": null,
+      "fields": []
+    },
+    {
+      "id": "7102828f-dba0-5a43-9f69-6a9a2fdc3564",
+      "type": 99,
+      "name": "Future item type",
+      "futureSection": {
+        "someValue": "synthetic-future"
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "encrypted": false,
+  "_fixture_notice": "SYNTHETIC TEST DATA - not a real vault",
+  "collections": [
+    {
+      "id": "2d451622-ffdb-5a15-8c80-9b5a1a17119e",
+      "organizationId": "c783df61-2c31-59f7-aa09-cf47410b458d",
+      "name": "Engineering",
+      "externalId": null
+    }
+  ],
+  "items": [
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Shared GitHub"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "a95f43bd-fd14-5d2b-bd2a-9c87c7a3a3bb",
+      "organizationId": "c783df61-2c31-59f7-aa09-cf47410b458d",
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Shared GitHub",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://github.com"
+          }
+        ],
+        "username": "team@example.com",
+        "password": "synthetic-pw-9340",
+        "totp": null
+      },
+      "collectionIds": [
+        "2d451622-ffdb-5a15-8c80-9b5a1a17119e"
+      ]
+    }
+  ]
+}
