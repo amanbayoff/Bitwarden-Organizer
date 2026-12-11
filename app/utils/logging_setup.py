@@ -40,6 +40,7 @@ def setup_logging(log_dir: Path | None = None, level: int = logging.INFO) -> Non
     for h in list(root.handlers):
         if getattr(h, "_bwo", False):
             root.removeHandler(h)
+            h.close()  # release the log file handle (Windows file locking)
     handlers: list[logging.Handler] = []
     if log_dir is not None:
         try:
