@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.exporter import ExportResult
+from app.i18n import tr
 from app.services import workers
 from app.services.app_state import AppState
 from app.ui import dialogs, icons, theme
@@ -126,7 +127,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         sb = self.statusBar()
-        self.status_text = QLabel("Ready · offline")
+        self.status_text = QLabel(tr("Ready · offline"))
         self.progress = QProgressBar()
         self.progress.setFixedWidth(220)
         self.progress.setRange(0, 100)
@@ -144,8 +145,8 @@ class MainWindow(QMainWindow):
         self.state.vault_changed.connect(self._update_badge)
 
         for text, seq, slot in (
-            ("Import", QKeySequence.StandardKey.Open, self.import_dialog),
-            ("Export", QKeySequence.StandardKey.Save, self.export_dialog),
+            (tr("Import"), QKeySequence.StandardKey.Open, self.import_dialog),
+            (tr("Export"), QKeySequence.StandardKey.Save, self.export_dialog),
         ):
             act = QAction(text, self)
             act.setShortcut(seq)
@@ -174,7 +175,7 @@ class MainWindow(QMainWindow):
         self.nav_group.setExclusive(True)
         self.nav: dict[str, NavButton] = {}
         for key, text, ic in NAV:
-            b = NavButton(text, ic)
+            b = NavButton(tr(text), ic)
             b.clicked.connect(lambda _=False, k=key: self.go(k))
             self.nav_group.addButton(b)
             self.nav[key] = b
@@ -188,9 +189,9 @@ class MainWindow(QMainWindow):
         pl.addWidget(IconLabel("shield-check", theme.SUCCESS, 30), 0, Qt.AlignmentFlag.AlignTop)
         pc = QVBoxLayout()
         pc.setSpacing(2)
-        a = QLabel("Your data stays\non your device")
+        a = QLabel(tr("Your data stays\non your device"))
         a.setStyleSheet("background: transparent;")
-        b = QLabel("No internet required")
+        b = QLabel(tr("No internet required"))
         b.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px; background: transparent;")
         pc.addWidget(a)
         pc.addWidget(b)
@@ -234,14 +235,16 @@ class MainWindow(QMainWindow):
             return
         has_work = bool(self.state.review.pending_count() or self.state.review.approved())
         if has_work and not dialogs.confirm(
-            self, "Import another file", "Importing a new file discards all current proposals. Continue?"
+            self,
+            tr("Import another file"),
+            tr("Importing a new file discards all current proposals. Continue?"),
         ):
             return
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Import Bitwarden JSON export",
+            tr("Import Bitwarden JSON export"),
             str(Path.home()),
-            "Bitwarden JSON export (*.json);;All files (*)",
+            tr("Bitwarden JSON export (*.json);;All files (*)"),
         )
         if path:
             self.start_import(path)
@@ -251,21 +254,21 @@ class MainWindow(QMainWindow):
         w.signals.progress.connect(self._on_progress)
         w.signals.finished.connect(self._import_done)
         w.signals.failed.connect(self._import_failed)
-        self._set_busy(True, f"Importing {Path(path).name}…")
+        self._set_busy(True, tr("Importing {name}…").format(name=Path(path).name))
         self._job = w  # keep the runnable (and its signals) alive until done
         workers.start(w)
         return w
 
     def _import_done(self, result) -> None:
         vault, analysis = result
-        self._set_busy(False, f"Loaded {len(vault.items)} items · offline")
+        self._set_busy(False, tr("Items loaded: {n} · offline").format(n=len(vault.items)))
         self.state.set_vault(vault, analysis)
         self.go("dashboard")
 
     def _import_failed(self, message: str) -> None:
-        self._set_busy(False, "Import failed")
-        self.state.add_activity("Import failed", message, "error")
-        dialogs.error(self, "Import failed", message)
+        self._set_busy(False, tr("Import failed"))
+        self.state.add_activity(tr("Import failed"), message, "error")
+        dialogs.error(self, tr("Import failed"), message)
 
     # ------------------------------------------------------------ export
     def export_dialog(self) -> None:
@@ -273,22 +276,23 @@ class MainWindow(QMainWindow):
             return
         v = self.state.vault
         if v is None:
-            dialogs.info(self, "Nothing to export", "Import a Bitwarden JSON export first.")
+            dialogs.info(self, tr("Nothing to export"), tr("Import a Bitwarden JSON export first."))
             return
         approved = len(self.state.review.approved())
         pending = self.state.review.pending_count()
         if pending and not dialogs.confirm(
             self,
-            "Pending changes",
-            f"{pending} change{'s are' if pending != 1 else ' is'} still pending and will "
-            f"NOT be applied. Export with {approved} approved change"
-            f"{'s' if approved != 1 else ''}?",
+            tr("Pending changes"),
+            tr(
+                "Pending changes: {pending}. They will NOT be applied. "
+                "Export with approved changes: {approved}?"
+            ).format(pending=pending, approved=approved),
         ):
             return
         src = Path(v.source_path) if v.source_path else Path.home() / "vault.json"
         default = src.with_name(src.stem + "_organized.json")
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export organized vault", str(default), "Bitwarden JSON export (*.json)"
+            self, tr("Export organized vault"), str(default), tr("Bitwarden JSON export (*.json)")
         )
         if path:
             if not path.lower().endswith(".json"):
@@ -300,36 +304,52 @@ class MainWindow(QMainWindow):
         w.signals.progress.connect(self._on_progress)
         w.signals.finished.connect(self._export_done)
         w.signals.failed.connect(self._export_failed)
-        self._set_busy(True, "Exporting…")
+        self._set_busy(True, tr("Exporting…"))
         self._job = w
         workers.start(w)
         return w
 
     def _export_done(self, result: ExportResult) -> None:
         self.state.last_export = result
-        self._set_busy(False, f"Exported to {Path(result.output_path or '').name}")
+        self._set_busy(False, tr("Exported to {name}").format(name=Path(result.output_path or "").name))
         self.state.add_activity(
-            "Export completed",
-            f"{result.item_count_after} items, {result.applied} changes applied",
+            tr("Export completed"),
+            tr("Items: {n}, changes applied: {a}").format(n=result.item_count_after, a=result.applied),
             "success",
         )
-        extra = f"\nSummary report: {Path(result.report_path).name}" if result.report_path else ""
+        extra = (
+            "\n" + tr("Summary report: {name}").format(name=Path(result.report_path).name)
+            if result.report_path
+            else ""
+        )
         if not self.quiet:
             dialogs.info(
                 self,
-                "Export completed",
-                f"Saved {Path(result.output_path or '').name}\n\n"
-                f"Renamed: {result.renamed}\nMoved: {result.moved}\n"
-                f"Categorised: {result.categorized}\nDeleted: {result.deleted}\n"
-                f"Folders created: {len(result.folders_created)}{extra}\n\n"
-                "The original file was not modified. Store the export securely "
-                "and delete it after importing into Bitwarden.",
+                tr("Export completed"),
+                tr(
+                    "Saved {name}\n\nRenamed: {renamed}\nMoved: {moved}\n"
+                    "Categorised: {categorized}\nDeleted: {deleted}\n"
+                    "Folders created: {folders}"
+                ).format(
+                    name=Path(result.output_path or "").name,
+                    renamed=result.renamed,
+                    moved=result.moved,
+                    categorized=result.categorized,
+                    deleted=result.deleted,
+                    folders=len(result.folders_created),
+                )
+                + extra
+                + "\n\n"
+                + tr(
+                    "The original file was not modified. Store the export securely "
+                    "and delete it after importing into Bitwarden."
+                ),
             )
 
     def _export_failed(self, message: str) -> None:
-        self._set_busy(False, "Export failed")
-        self.state.add_activity("Export failed", message, "error")
-        dialogs.error(self, "Export failed", message)
+        self._set_busy(False, tr("Export failed"))
+        self.state.add_activity(tr("Export failed"), message, "error")
+        dialogs.error(self, tr("Export failed"), message)
 
     # ------------------------------------------------------------ busy
     def _on_progress(self, pct: int, text: str) -> None:

@@ -16,7 +16,10 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 @pytest.fixture(autouse=True)
 def _isolated_config(tmp_path, monkeypatch):
-    """Never touch the real user profile while testing."""
+    """Never touch the real user profile while testing (and test in English by default)."""
+    from app import i18n
+
+    i18n.set_language("en")
     monkeypatch.setenv("BWO_CONFIG_DIR", str(tmp_path / "config"))
 
 

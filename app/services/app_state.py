@@ -12,6 +12,7 @@ from app.core.categorizer import Categorizer, CategoryResult
 from app.core.exporter import ExportOptions, ExportResult, write_export
 from app.core.importer import load_file
 from app.core.review_manager import ChangeAction, ChangeStatus, ProposedChange, ReviewManager
+from app.i18n import tr
 from app.models.vault import Vault, VaultItem
 from app.services.analysis import AnalysisResult, analyze, compute_stats
 from app.services.settings_store import Settings, SettingsStore
@@ -64,18 +65,18 @@ class AppState(QObject):
     def import_job(self, path: str, progress=None) -> tuple[Vault, AnalysisResult]:
         """Pure function run in a worker thread: load + analyse."""
         if progress:
-            progress(10, "Reading file")
+            progress(10, tr("Reading file"))
         vault = load_file(path, max_bytes=self.settings.max_file_mb * 1024 * 1024)
         if progress:
-            progress(30, "Validating")
+            progress(30, tr("Validating"))
         analysis = analyze(vault, self.categorizer(), self.settings.similarity_threshold, progress)
         return vault, analysis
 
     def export_job(self, path: str, progress=None) -> ExportResult:
         if self.vault is None:
-            raise RuntimeError("No vault loaded")
+            raise RuntimeError(tr("No vault loaded"))
         if progress:
-            progress(30, "Applying approved changes")
+            progress(30, tr("Applying approved changes"))
         opts = ExportOptions(
             self.settings.categories_as_folders,
             self.settings.category_folder_prefix,
@@ -83,7 +84,7 @@ class AppState(QObject):
         )
         result = write_export(self.vault, self.review.changes, path, opts)
         if progress:
-            progress(100, "Done")
+            progress(100, tr("Done"))
         return result
 
     # ------------------------------------------------------------- mutations
@@ -93,16 +94,24 @@ class AppState(QObject):
         s = self.stats()
         # Added oldest-first so the newest entry ("Import completed") is on top.
         for w in vault.warnings[:5]:
-            self.add_activity("Import warning", w, "warning")
-        self.add_activity("Passkey scan completed", f"{s.passkeys} passkeys detected", "info")
+            self.add_activity(tr("Import warning"), w, "warning")
         self.add_activity(
-            "Duplicate scan completed", f"{s.duplicate_groups} potential duplicate groups found", "info"
+            tr("Passkey scan completed"), tr("Passkeys detected: {n}").format(n=s.passkeys), "info"
+        )
+        self.add_activity(
+            tr("Duplicate scan completed"),
+            tr("Potential duplicate groups found: {n}").format(n=s.duplicate_groups),
+            "info",
         )
         cats = len([c for c, n in analysis.category_counts().items() if n])
         self.add_activity(
-            "Categorization finished", f"{cats} categories used, {s.uncategorized} uncategorized", "success"
+            tr("Categorization finished"),
+            tr("Categories used: {c}, uncategorized: {u}").format(c=cats, u=s.uncategorized),
+            "success",
         )
-        self.add_activity("Import completed", f"{s.total} items loaded successfully", "success")
+        self.add_activity(
+            tr("Import completed"), tr("Items loaded successfully: {n}").format(n=s.total), "success"
+        )
         self.vault_changed.emit()
         self.review_changed.emit()
 
@@ -110,13 +119,13 @@ class AppState(QObject):
         if self.vault is None:
             return
         self.analysis = analyze(self.vault, self.categorizer(), self.settings.similarity_threshold)
-        self.add_activity("Analysis refreshed", "Rules and thresholds re-applied", "info")
+        self.add_activity(tr("Analysis refreshed"), tr("Rules and thresholds re-applied"), "info")
         self.vault_changed.emit()
 
     def update_settings(self, settings: Settings) -> None:
         self.settings = settings.validated()
         self.store.save(self.settings)
-        self.add_activity("Settings saved", "", "success")
+        self.add_activity(tr("Settings saved"), "", "success")
         self.settings_changed.emit()
         self.reanalyze()
 
@@ -134,10 +143,12 @@ class AppState(QObject):
     def category_of(self, item: VaultItem) -> CategoryResult:
         ch = self.review.find(item.key, ChangeAction.CHANGE_CATEGORY)
         if ch is not None and ch.status is not ChangeStatus.REJECTED:
-            return CategoryResult(ch.proposed, 1.0, f"Manual ({ch.status.value.lower()})")
+            return CategoryResult(
+                ch.proposed, 1.0, tr("Manual ({status})").format(status=tr(ch.status.value).lower())
+            )
         if self.analysis and item.key in self.analysis.categories:
             return self.analysis.categories[item.key]
-        return CategoryResult("Other", 0.0, "Not analysed")
+        return CategoryResult("Other", 0.0, tr("Not analysed"))
 
     def item_status(self, item: VaultItem) -> str:
         if (
@@ -160,4 +171,4 @@ class AppState(QObject):
         return "OK"
 
     def folder_display(self, item: VaultItem) -> str:
-        return item.folder_name or "No Folder"
+        return item.folder_name or tr("No Folder")

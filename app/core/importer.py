@@ -29,6 +29,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from app.i18n import tr
 from app.models.vault import Folder, ItemType, Vault, VaultItem
 
 log = logging.getLogger(__name__)
@@ -44,15 +45,17 @@ def load_file(path: str | os.PathLike[str], max_bytes: int = DEFAULT_MAX_BYTES) 
     """Read and parse a Bitwarden JSON export from disk (read-only)."""
     p = Path(path)
     if not p.exists():
-        raise ImportErrorBW(f"File not found: {p.name}")
+        raise ImportErrorBW(tr("File not found: {name}").format(name=p.name))
     if not p.is_file():
-        raise ImportErrorBW(f"Not a file: {p.name}")
+        raise ImportErrorBW(tr("Not a file: {name}").format(name=p.name))
     size = p.stat().st_size
     if size == 0:
-        raise ImportErrorBW("The selected file is empty.")
+        raise ImportErrorBW(tr("The selected file is empty."))
     if size > max_bytes:
         raise ImportErrorBW(
-            f"The file is too large ({size // (1024 * 1024)} MiB). Limit is {max_bytes // (1024 * 1024)} MiB."
+            tr("The file is too large ({size} MiB). Limit is {limit} MiB.").format(
+                size=size // (1024 * 1024), limit=max_bytes // (1024 * 1024)
+            )
         )
     with open(p, "rb") as fh:  # read-only; the source file is never written
         data = fh.read()
@@ -66,53 +69,59 @@ def parse_bytes(data: bytes) -> Vault:
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise ImportErrorBW("The file is not valid UTF-8 text.") from exc
+        raise ImportErrorBW(tr("The file is not valid UTF-8 text.")) from exc
     return parse_text(text)
 
 
 def parse_text(text: str) -> Vault:
     if not text or not text.strip():
-        raise ImportErrorBW("The selected file is empty.")
+        raise ImportErrorBW(tr("The selected file is empty."))
     try:
         raw = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ImportErrorBW(f"Invalid JSON (line {exc.lineno}, column {exc.colno}).") from None
+        raise ImportErrorBW(
+            tr("Invalid JSON (line {line}, column {col}).").format(line=exc.lineno, col=exc.colno)
+        ) from None
     return parse_document(raw)
 
 
 def validate_document(raw: Any) -> list[str]:
     """Validate structure; return non-fatal warnings or raise ImportErrorBW."""
     if not isinstance(raw, dict):
-        raise ImportErrorBW("Not a Bitwarden export: top-level JSON must be an object.")
+        raise ImportErrorBW(tr("Not a Bitwarden export: top-level JSON must be an object."))
     if raw.get("encrypted") is True:
         raise ImportErrorBW(
-            "This is an encrypted Bitwarden export. Please export your vault "
-            "as unencrypted JSON (File > Export vault > .json) and keep the "
-            "file in a safe location."
+            tr(
+                "This is an encrypted Bitwarden export. Please export your vault "
+                "as unencrypted JSON (File > Export vault > .json) and keep the "
+                "file in a safe location."
+            )
         )
     if "items" not in raw:
-        raise ImportErrorBW("Not a Bitwarden export: the 'items' list is missing.")
+        raise ImportErrorBW(tr("Not a Bitwarden export: the 'items' list is missing."))
     if not isinstance(raw["items"], list):
-        raise ImportErrorBW("Not a Bitwarden export: 'items' must be a list.")
+        raise ImportErrorBW(tr("Not a Bitwarden export: 'items' must be a list."))
     warnings: list[str] = []
     for key in ("folders", "collections"):
         if key in raw and raw[key] is not None and not isinstance(raw[key], list):
-            raise ImportErrorBW(f"Invalid export: '{key}' must be a list.")
+            raise ImportErrorBW(tr("Invalid export: '{key}' must be a list.").format(key=key))
     seen: set[str] = set()
     for i, item in enumerate(raw["items"]):
         if not isinstance(item, dict):
-            raise ImportErrorBW(f"Invalid export: item #{i + 1} is not an object.")
+            raise ImportErrorBW(tr("Invalid export: item #{n} is not an object.").format(n=i + 1))
         t = item.get("type")
         if ItemType.from_raw(t) is ItemType.UNKNOWN:
-            warnings.append(f"Item #{i + 1} has an unknown type ({t!r}); it will be preserved.")
+            warnings.append(
+                tr("Item #{n} has an unknown type ({t}); it will be preserved.").format(n=i + 1, t=repr(t))
+            )
         iid = item.get("id")
         if isinstance(iid, str) and iid:
             if iid in seen:
-                warnings.append(f"Duplicate item id found at item #{i + 1}.")
+                warnings.append(tr("Duplicate item id found at item #{n}.").format(n=i + 1))
             seen.add(iid)
         login = item.get("login")
         if login is not None and not isinstance(login, dict):
-            warnings.append(f"Item #{i + 1} has a malformed 'login' section.")
+            warnings.append(tr("Item #{n} has a malformed 'login' section.").format(n=i + 1))
     return warnings
 
 

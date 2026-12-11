@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.i18n import tr
 from app.ui import icons, theme
 
 
@@ -98,6 +99,7 @@ class StatCard(Card):
         col.setSpacing(2)
         self.label = QLabel(label)
         self.label.setObjectName("StatLabel")
+        self.label.setWordWrap(True)  # long translated labels wrap instead of widening the row
         self.value = QLabel("0")
         self.value.setObjectName("StatValue")
         self.value.setAccessibleName(f"{label} value")
@@ -139,13 +141,13 @@ class DonutChart(QWidget):
         super().__init__(parent)
         self.segments: list[tuple[str, float, str]] = []
         self.center_value = "0"
-        self.center_label = "Total Items"
+        self.center_label = ""
         self.setMinimumSize(180, 180)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setFixedSize(190, 190)
 
     def set_data(
-        self, segments: list[tuple[str, float, str]], center_value: str, center_label: str = "Total Items"
+        self, segments: list[tuple[str, float, str]], center_value: str, center_label: str = ""
     ) -> None:
         self.segments = [s for s in segments if s[1] > 0]
         self.center_value, self.center_label = center_value, center_label
@@ -337,7 +339,7 @@ class EmptyState(QWidget):
     action_clicked = Signal()
 
     def __init__(
-        self, title: str, text: str, action: str = "Import JSON", parent: QWidget | None = None
+        self, title: str, text: str, action: str | None = None, parent: QWidget | None = None
     ) -> None:
         super().__init__(parent)
         lay = QVBoxLayout(self)
@@ -354,6 +356,8 @@ class EmptyState(QWidget):
         s.setAlignment(Qt.AlignmentFlag.AlignCenter)
         s.setWordWrap(True)
         lay.addWidget(s)
+        if action is None:
+            action = tr("Import JSON")
         if action:
             b = button(action, "upload", "Primary")
             b.clicked.connect(self.action_clicked)
@@ -427,7 +431,7 @@ class RowsModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):  # noqa: N802
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return self.columns[section][1]
+            return tr(self.columns[section][1])
         return None
 
     def flags(self, index):

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.domains import registrable_domain
+from app.i18n import tr
 from app.models.vault import ItemType, VaultItem
 
 OTHER = "Other"
@@ -452,21 +453,21 @@ class Categorizer:
                     if h == d or h.endswith("." + d):
                         s = 0.97 if specific else 0.95
                         if s > score:
-                            score, reason = s, f"Website matches {d}"
+                            score, reason = s, tr("Website matches {d}").format(d=d)
             if score < 0.75:
                 for kw in cat.keywords:
                     if _contains_keyword(item.name, name_tokens, kw):
-                        score, reason = max((score, reason), (0.75, f"Name contains '{kw}'"))
+                        score, reason = max((score, reason), (0.75, tr("Name contains '{kw}'").format(kw=kw)))
                         break
             if score < 0.6 and item.folder_name:
                 for kw in cat.keywords + [cat.name.lower()]:
                     if _contains_keyword(item.folder_name, folder_tokens, kw):
-                        score, reason = 0.6, f"Folder '{item.folder_name}' suggests it"
+                        score, reason = 0.6, tr("Folder '{f}' suggests it").format(f=item.folder_name)
                         break
             if score < 0.45 and email_domain:
                 for d in cat.domains:
                     if registrable_domain(d) == email_domain and cat.name == "Email":
-                        score, reason = 0.45, "Username e-mail domain"
+                        score, reason = 0.45, tr("Username e-mail domain")
                         break
             if score > best.confidence:
                 best = CategoryResult(cat.name, round(score, 2), reason)
@@ -474,7 +475,7 @@ class Categorizer:
         if item.type is ItemType.CARD and best.confidence < 0.95:
             # Payment cards are finance items; card brand names (e.g. "Visa") must not
             # be mistaken for keywords of other categories.
-            return CategoryResult("Finance", 0.8, "Payment card item")
+            return CategoryResult("Finance", 0.8, tr("Payment card item"))
         return best
 
     def categorize_all(self, items: list[VaultItem]) -> dict[str, CategoryResult]:

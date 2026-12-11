@@ -54,6 +54,13 @@ def run_self_test(report_path: str | None) -> int:
         win.quiet = True
         win.show()
         app.processEvents()
+        from app.i18n import language, tr
+
+        check(
+            "ui_language",
+            win.nav["dashboard"].text() == tr("Dashboard"),
+            f"{language()}: {win.nav['dashboard'].text()}",
+        )
         for key in win.pages:
             win.go(key)
             app.processEvents()

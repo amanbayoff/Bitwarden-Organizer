@@ -28,10 +28,11 @@ CI**. Nothing below claims manual testing that did not happen.
 | `test_review.py` – rename examples, review approve/reject/edit/remove/undo/replace/validation | 23 | pass |
 | `test_settings.py` – settings persistence/validation, dashboard statistics | 7 | pass |
 | `test_security.py` – no network imports, runtime socket guard, no secrets in logs/report, redaction, file permissions, temp cleanup, fixtures synthetic, `.gitignore`, no tracked vault exports | 12 | pass |
-| `test_gui.py` – window, all 8 nav buttons, empty states, dashboard numbers, quick actions, search/filters/sort, no secrets rendered, details + manual proposals, rename queue/edit, review workflow, duplicate deletion guard + confirmation, categories + custom rule dialog, passkeys, settings, GUI export integrity, source refusal, import errors, file dialogs, min-size layout, responsiveness during 8 000-item import, self-test, `--version` | 24 | pass |
-| **Total** | **149** | **149 passed, 0 failed, 0 skipped** |
+| `test_gui.py` – window, all 8 nav buttons, empty states, dashboard numbers, quick actions, search/filters/sort, no secrets rendered, details + manual proposals, rename queue/edit, review workflow, duplicate deletion guard + confirmation, categories + custom rule dialog, passkeys, settings, GUI export integrity, source refusal, import errors, file dialogs, min-size layout (normal and 1.5× font), responsiveness during 8 000-item import, self-test, `--version` | 25 | pass |
+| `test_i18n.py` – every UI string has a Russian translation (AST scan of `tr()` calls, table headers, page titles, enums, categories), placeholders preserved, Russian default + persistence, `tr`/`untr`/plural rules, main window rendered in Russian, Russian import errors / export folders / report, Russian layout fits 1100×700 | 15 | pass |
+| **Total** | **165** | **165 passed, 0 failed, 0 skipped** |
 
-Coverage (branch coverage, `app/`): **93 %** (CI gate: ≥ 85 %).
+Coverage (branch coverage, `app/`): **92 %** (CI gate: ≥ 85 %).
 Uncovered code is mainly modal dialog wrappers (replaced by stubs in tests) and
 code executed inside worker threads, which coverage does not trace.
 
@@ -62,12 +63,15 @@ code executed inside worker threads, which coverage does not trace.
 | 9 | Low | Rename checkboxes invisible when unchecked | no QSS indicator style for item views | indicator styles added | visual check |
 | 10 | Low | Fixture generator not reproducible | used `hash()` (randomised) | `zlib.crc32` | regenerated fixtures identical |
 | 11 | Low | Deprecation warnings from `QSortFilterProxyModel.invalidateFilter()` (Qt 6.12) | API deprecated | use `beginFilterChange()/endFilterChange()` when available | test run shows 0 warnings |
+| 12 | High | **Found by Windows CI:** `test_layout_fits_minimum_size` failed on `windows-latest` (window minimum width 1410 px > 1100 px) although it passed on Linux | wider Windows font metrics; page content dictated the window minimum size | every page is wrapped in a scroll area, so content can never force the window above 1100×700 | `test_layout_fits_minimum_size`, `test_layout_fits_with_large_font` |
+| 13 | Medium | Russian labels overflowed at 1100×700 (Dashboard 943 px, Review 986 px, Categories 876 px content width vs 850 px available; clipped quick-action and category buttons) | longer Russian strings | word-wrapping stat/activity labels, two-row Review toolbar, shorter labels, wider category list | `test_russian_layout_fits_minimum_window` + screenshots |
+| 14 | Low | Security test flagged the word "clipboard" in translated UI text | text search instead of code check | test now inspects the AST for any clipboard API use | `test_no_clipboard_usage` |
 
 ## 5. Build verification
 
 | Build | Where | Result |
 |---|---|---|
-| PyInstaller one-file **Linux** binary (spec validation) | local | built; `--self-test` passed (21/21 checks, frozen=true); `--version` → `Bitwarden Organizer 1.0.0` |
+| PyInstaller one-file **Linux** binary (spec validation) | local | built; `--self-test` passed (21/21 checks, frozen=true) — before the Russian UI was added; the self-test now has 22 checks incl. `ui_language` and is re-run by CI; `--version` → `Bitwarden Organizer 1.0.0` |
 | PyInstaller one-folder **Windows x64** + self-test | GitHub Actions | see §6 |
 | PyInstaller one-file **Windows x64** `dist/BitwardenOrganizer.exe` + PE/x64/version checks + self-test + `--version` + 20 s GUI start | GitHub Actions | see §6 |
 

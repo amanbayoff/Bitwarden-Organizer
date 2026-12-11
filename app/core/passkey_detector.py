@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.i18n import tr
 from app.models.vault import ItemType, VaultItem
 
 REQUIRED_FIELDS = ("credentialId", "keyValue", "rpId")
@@ -60,8 +61,8 @@ class PasskeyRecord:
     @property
     def status(self) -> str:
         if self.complete:
-            return "Complete"
-        return "Incomplete: missing " + ", ".join(self.missing_fields)
+            return tr("Complete")
+        return tr("Incomplete: missing {fields}").format(fields=", ".join(self.missing_fields))
 
 
 @dataclass
@@ -93,7 +94,9 @@ def detect_passkeys(items: list[VaultItem]) -> PasskeyReport:
             for idx, cred in enumerate(creds):
                 if cred.get("__malformed__"):
                     report.unknown.append(
-                        UnknownCredential(it.key, it.name, "Malformed fido2Credentials entry (not an object)")
+                        UnknownCredential(
+                            it.key, it.name, tr("Malformed fido2Credentials entry (not an object)")
+                        )
                     )
                     continue
                 missing = [f for f in REQUIRED_FIELDS if not cred.get(f)]
@@ -109,7 +112,9 @@ def detect_passkeys(items: list[VaultItem]) -> PasskeyReport:
                 if len(missing) == len(REQUIRED_FIELDS):
                     report.unknown.append(
                         UnknownCredential(
-                            it.key, it.name, "fido2Credentials entry without credentialId, keyValue or rpId"
+                            it.key,
+                            it.name,
+                            tr("fido2Credentials entry without credentialId, keyValue or rpId"),
                         )
                     )
                 else:
@@ -117,13 +122,15 @@ def detect_passkeys(items: list[VaultItem]) -> PasskeyReport:
         elif it.type is ItemType.UNKNOWN:
             report.unknown.append(
                 UnknownCredential(
-                    it.key, it.name, f"Unknown item type ({it.raw_type!r}); preserved unchanged"
+                    it.key,
+                    it.name,
+                    tr("Unknown item type ({t}); preserved unchanged").format(t=repr(it.raw_type)),
                 )
             )
         elif _PASSKEY_NAME_RE.search(it.name or ""):
             report.unknown.append(
                 UnknownCredential(
-                    it.key, it.name, "Name mentions a passkey but the export contains no passkey data"
+                    it.key, it.name, tr("Name mentions a passkey but the export contains no passkey data")
                 )
             )
     return report

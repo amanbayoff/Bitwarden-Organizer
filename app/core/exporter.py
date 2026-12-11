@@ -21,6 +21,7 @@ from typing import Any
 
 from app.core.importer import parse_document
 from app.core.review_manager import ChangeAction, ChangeStatus, ProposedChange
+from app.i18n import tr
 from app.models.vault import Vault
 from app.utils.safe_io import atomic_write_text, same_file
 
@@ -95,7 +96,7 @@ def build_export(
     for c in sorted(approved, key=lambda c: c.change_id):
         idx = key_to_index.get(c.item_key)
         if idx is None or idx >= len(items) or not isinstance(items[idx], dict):
-            result.skipped.append(f"#{c.change_id}: item not found")
+            result.skipped.append(f"#{c.change_id}: " + tr("item not found"))
             continue
         item = items[idx]
         if c.action is ChangeAction.RENAME:
@@ -103,23 +104,27 @@ def build_export(
             result.renamed += 1
         elif c.action is ChangeAction.MOVE_FOLDER:
             if not has_folders:
-                result.skipped.append(f"#{c.change_id}: organization exports use collections, not folders")
+                result.skipped.append(
+                    f"#{c.change_id}: " + tr("organization exports use collections, not folders")
+                )
                 continue
             item["folderId"] = ensure_folder(c.proposed)
             result.moved += 1
         elif c.action is ChangeAction.CHANGE_CATEGORY:
             if not options.categories_as_folders:
                 result.skipped.append(
-                    f"#{c.change_id}: category kept as app metadata (categories-as-folders off)"
+                    f"#{c.change_id}: " + tr("category kept as app metadata (categories-as-folders off)")
                 )
                 continue
             if c.item_key in explicit_moves:
-                result.skipped.append(f"#{c.change_id}: explicit folder move takes precedence over category")
+                result.skipped.append(
+                    f"#{c.change_id}: " + tr("explicit folder move takes precedence over category")
+                )
                 continue
             if not has_folders:
                 result.skipped.append(f"#{c.change_id}: organization exports use collections, not folders")
                 continue
-            item["folderId"] = ensure_folder(options.category_folder_prefix + c.proposed)
+            item["folderId"] = ensure_folder(options.category_folder_prefix + tr(c.proposed))
             result.categorized += 1
         elif c.action is ChangeAction.DELETE:
             to_delete.add(idx)
@@ -137,13 +142,13 @@ def validate_export(doc: dict[str, Any]) -> None:
     try:
         parse_document(doc)
     except Exception as exc:
-        raise ExportError(f"Export validation failed: {exc}") from exc
+        raise ExportError(tr("Export validation failed: {e}").format(e=exc)) from exc
     folder_ids = {f.get("id") for f in doc.get("folders") or [] if isinstance(f, dict)}
     if "folders" in doc:
         for it in doc["items"]:
             fid = it.get("folderId")
             if fid and fid not in folder_ids:
-                raise ExportError("Export validation failed: item references a missing folder.")
+                raise ExportError(tr("Export validation failed: item references a missing folder."))
 
 
 def serialize(doc: dict[str, Any]) -> str:
@@ -159,18 +164,18 @@ def write_export(
     options = options or ExportOptions()
     out = Path(output_path)
     if vault.source_path and same_file(vault.source_path, out):
-        raise ExportError("Refusing to overwrite the original vault file. Choose a new file name.")
+        raise ExportError(tr("Refusing to overwrite the original vault file. Choose a new file name."))
     result = build_export(vault, changes, options)
     atomic_write_text(out, serialize(result.document))
     # Verify what landed on disk round-trips.
     with open(out, encoding="utf-8") as fh:
         if json.load(fh) != result.document:
-            raise ExportError("Export verification failed: written file differs.")
+            raise ExportError(tr("Export verification failed: written file differs."))
     result.output_path = str(out)
     if options.write_report:
         report = out.with_name(out.stem + "_report.md")
         if vault.source_path and same_file(vault.source_path, report):
-            raise ExportError("Refusing to overwrite the original vault file.")
+            raise ExportError(tr("Refusing to overwrite the original vault file."))
         atomic_write_text(report, summary_report(vault, changes, result))
         result.report_path = str(report)
     log.info("Export written: %d items, %d changes applied", result.item_count_after, result.applied)
@@ -180,41 +185,43 @@ def write_export(
 def summary_report(vault: Vault, changes: list[ProposedChange], result: ExportResult) -> str:
     """Markdown summary. Contains item names and change values only - no secrets."""
     lines = [
-        "# Bitwarden Organizer - Export Summary",
+        "# Bitwarden Organizer - " + tr("Export Summary"),
         "",
-        f"Generated: {datetime.now().isoformat(timespec='seconds')}",
-        f"Source file: {Path(vault.source_path).name if vault.source_path else '(memory)'}",
-        f"Output file: {Path(result.output_path).name if result.output_path else '(memory)'}",
+        tr("Generated: {t}").format(t=datetime.now().isoformat(timespec="seconds")),
+        tr("Source file: {name}").format(name=Path(vault.source_path).name if vault.source_path else "-"),
+        tr("Output file: {name}").format(name=Path(result.output_path).name if result.output_path else "-"),
         "",
-        "| Metric | Value |",
+        f"| {tr('Metric')} | {tr('Value')} |",
         "|---|---|",
-        f"| Items before | {result.item_count_before} |",
-        f"| Items after | {result.item_count_after} |",
-        f"| Renamed | {result.renamed} |",
-        f"| Moved to folder | {result.moved} |",
-        f"| Categorised (as folder) | {result.categorized} |",
-        f"| Deleted | {result.deleted} |",
-        f"| Folders created | {len(result.folders_created)} |",
-        f"| Pending (not applied) | {sum(c.status is ChangeStatus.PENDING for c in changes)} |",
-        f"| Rejected (not applied) | {sum(c.status is ChangeStatus.REJECTED for c in changes)} |",
+        f"| {tr('Items before')} | {result.item_count_before} |",
+        f"| {tr('Items after')} | {result.item_count_after} |",
+        f"| {tr('Renamed')} | {result.renamed} |",
+        f"| {tr('Moved to folder')} | {result.moved} |",
+        f"| {tr('Categorised (as folder)')} | {result.categorized} |",
+        f"| {tr('Deleted')} | {result.deleted} |",
+        f"| {tr('Folders created')} | {len(result.folders_created)} |",
+        f"| {tr('Pending (not applied)')} | {sum(c.status is ChangeStatus.PENDING for c in changes)} |",
+        f"| {tr('Rejected (not applied)')} | {sum(c.status is ChangeStatus.REJECTED for c in changes)} |",
         "",
-        "## Applied changes",
+        "## " + tr("Applied changes"),
         "",
     ]
     applied = [c for c in changes if c.status is ChangeStatus.APPROVED]
     if not applied:
-        lines.append("_No approved changes - the export is identical to the source data._")
+        lines.append("_" + tr("No approved changes - the export is identical to the source data.") + "_")
     for c in sorted(applied, key=lambda c: c.change_id):
         lines.append(
-            f"- **{c.action.value}** - {c.item_name or '(unnamed)'}: "
+            f"- **{tr(c.action.value)}** - {c.item_name or tr('(unnamed)')}: "
             f"`{c.original or '-'}` -> `{c.proposed or '-'}`"
         )
     if result.skipped:
-        lines += ["", "## Skipped", ""] + [f"- {s}" for s in result.skipped]
+        lines += ["", "## " + tr("Skipped"), ""] + [f"- {s}" for s in result.skipped]
     lines += [
         "",
-        "Passwords, TOTP secrets, notes, custom fields and passkeys were preserved "
-        "unchanged and are not included in this report.",
+        tr(
+            "Passwords, TOTP secrets, notes, custom fields and passkeys were preserved "
+            "unchanged and are not included in this report."
+        ),
         "",
     ]
     return "\n".join(lines)

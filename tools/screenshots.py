@@ -1,6 +1,6 @@
 """Render every page with the SYNTHETIC sample vault to docs/screenshots/*.png.
 
-Usage: QT_QPA_PLATFORM=offscreen python tools/screenshots.py [WIDTH HEIGHT]
+Usage: [BWO_LANG=ru|en] python tools/screenshots.py [WIDTH HEIGHT]   (default: Russian UI)
 """
 
 from __future__ import annotations
@@ -18,6 +18,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def main() -> int:
     from PySide6.QtWidgets import QApplication
 
+    from app.i18n import set_language
+
+    set_language(os.environ.get("BWO_LANG", "ru"))
     from app.main_window import MainWindow
     from app.services.app_state import AppState
     from app.services.settings_store import SettingsStore

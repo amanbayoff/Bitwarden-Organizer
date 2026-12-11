@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.i18n import tr
 from app.services.app_state import AppState
 from app.ui import theme
 from app.ui.base import BasePage
@@ -38,6 +39,7 @@ class QuickAction(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumHeight(64)
         self.setAccessibleName(title)
+        self.setToolTip(f"{title} — {subtitle}")
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 8, 14, 8)
         lay.setSpacing(12)
@@ -77,6 +79,7 @@ class ActivityRow(QWidget):
         col.setSpacing(1)
         t = QLabel(title)
         t.setStyleSheet("font-size: 14px;")
+        t.setWordWrap(True)
         col.addWidget(t)
         d = QLabel(f"{detail}  ·  {when}" if detail else when)
         d.setObjectName("Muted")
@@ -96,7 +99,7 @@ class DashboardPage(BasePage):
     def __init__(self, state: AppState, parent: QWidget | None = None) -> None:
         super().__init__(state, parent)
         self.header.hide()
-        self.layout().setContentsMargins(0, 0, 0, 0)
+        self.page_layout.setContentsMargins(0, 0, 0, 0)
         self.body.setContentsMargins(0, 0, 0, 0)
         inner = QWidget()
         root = QVBoxLayout(inner)
@@ -112,14 +115,15 @@ class DashboardPage(BasePage):
         col.setSpacing(0)
         t = QLabel("Bitwarden Organizer")
         t.setObjectName("HeroTitle")
-        s = QLabel("Organize. Clean. Stay Secure.")
+        s = QLabel(tr("Organize. Clean. Stay Secure."))
         s.setObjectName("HeroSubtitle")
+        s.setWordWrap(True)
         col.addWidget(t)
         col.addWidget(s)
         hero.addLayout(col, 1)
-        self.btn_import = button("Import JSON", "upload", "Outline")
+        self.btn_import = button(tr("Import JSON"), "upload", "Outline")
         self.btn_import.setMinimumHeight(44)
-        self.btn_export = button("Export Results", "download", "Primary")
+        self.btn_export = button(tr("Export Results"), "download", "Primary")
         self.btn_export.setMinimumHeight(44)
         self.btn_import.clicked.connect(self.request_import)
         self.btn_export.clicked.connect(self.request_export)
@@ -132,14 +136,14 @@ class DashboardPage(BasePage):
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(14)
         self.cards = {
-            "total": StatCard("layers", "Total Items", theme.ACCENT, show_meter=False),
-            "logins": StatCard("users", "Login Items", theme.BLUE),
-            "notes": StatCard("note", "Secure Notes", theme.PURPLE),
-            "cards": StatCard("card", "Cards", theme.SUCCESS),
-            "identities": StatCard("fingerprint", "Identities", theme.TEAL),
-            "passkeys": StatCard("key", "Passkeys", theme.ACCENT),
-            "duplicates": StatCard("copy", "Duplicates", theme.WARNING),
-            "uncategorized": StatCard("folder", "Uncategorized", theme.WARNING),
+            "total": StatCard("layers", tr("Total Items"), theme.ACCENT, show_meter=False),
+            "logins": StatCard("users", tr("Login Items"), theme.BLUE),
+            "notes": StatCard("note", tr("Secure Notes"), theme.PURPLE),
+            "cards": StatCard("card", tr("Cards"), theme.SUCCESS),
+            "identities": StatCard("fingerprint", tr("Identities"), theme.TEAL),
+            "passkeys": StatCard("key", tr("Passkeys"), theme.ACCENT),
+            "duplicates": StatCard("copy", tr("Duplicates"), theme.WARNING),
+            "uncategorized": StatCard("folder", tr("Uncategorized"), theme.WARNING),
         }
         order = ["total", "logins", "notes", "cards", "identities"]
         for i, k in enumerate(order):
@@ -175,7 +179,7 @@ class DashboardPage(BasePage):
         mid.setSpacing(14)
         ov = Card()
         ov.setMinimumHeight(260)
-        ov.lay.addWidget(SectionHeader("chart", "Processing Overview"))
+        ov.lay.addWidget(SectionHeader("chart", tr("Processing Overview")))
         ovb = QHBoxLayout()
         ovb.setSpacing(28)
         self.donut = DonutChart()
@@ -189,8 +193,8 @@ class DashboardPage(BasePage):
         mid.addWidget(ov, 3)
 
         act = Card()
-        hdr = SectionHeader("clock", "Recent Activity")
-        self.view_all = button("View all", "arrow-right", "Link")
+        hdr = SectionHeader("clock", tr("Recent Activity"))
+        self.view_all = button(tr("View all"), "arrow-right", "Link")
         self.view_all.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.view_all.clicked.connect(self._toggle_all)
         hdr.trailing.addWidget(self.view_all)
@@ -204,16 +208,20 @@ class DashboardPage(BasePage):
 
         # ---------------- quick actions
         qa = Card()
-        qa.lay.addWidget(SectionHeader("zap", "Quick Actions", theme.WARNING))
+        qa.lay.addWidget(SectionHeader("zap", tr("Quick Actions"), theme.WARNING))
         qrow = QGridLayout()
         qrow.setHorizontalSpacing(12)
         qrow.setVerticalSpacing(12)
         self.quick = {
-            "categories": QuickAction("folder", theme.BLUE, "View Categories", "Organize by category"),
-            "duplicates": QuickAction("copy", theme.PURPLE, "Check Duplicates", "Find duplicate entries"),
-            "passkeys": QuickAction("key", theme.PURPLE, "Manage Passkeys", "View passkeys"),
-            "review": QuickAction("pencil", theme.SUCCESS, "Review Changes", "Approve suggestions"),
-            "settings": QuickAction("settings", theme.ACCENT, "Open Settings", "Customize options"),
+            "categories": QuickAction(
+                "folder", theme.BLUE, tr("View Categories"), tr("Organize by category")
+            ),
+            "duplicates": QuickAction(
+                "copy", theme.PURPLE, tr("Check Duplicates"), tr("Find duplicate entries")
+            ),
+            "passkeys": QuickAction("key", theme.PURPLE, tr("Manage Passkeys"), tr("View passkeys")),
+            "review": QuickAction("pencil", theme.SUCCESS, tr("Review"), tr("Approve suggestions")),
+            "settings": QuickAction("settings", theme.ACCENT, tr("Open Settings"), tr("Customize options")),
         }
         for i, (key, w) in enumerate(self.quick.items()):
             w.clicked.connect(lambda _=False, k=key: self.state.navigate.emit(k))
@@ -224,15 +232,15 @@ class DashboardPage(BasePage):
 
         # ---------------- local security status
         sec = Card()
-        sec.lay.addWidget(SectionHeader("shield-check", "Local Security Status", theme.SUCCESS))
+        sec.lay.addWidget(SectionHeader("shield-check", tr("Local Security Status"), theme.SUCCESS))
         srow = QGridLayout()
         srow.setHorizontalSpacing(24)
         srow.setVerticalSpacing(12)
         checks = [
-            ("wifi-off", "Offline processing", "No network calls, telemetry or analytics"),
-            ("lock", "Read-only source", "The original export file is never modified"),
-            ("shield", "No secret logging", "Passwords, TOTP and keys are never logged"),
-            ("check-circle", "Approval required", "Only approved changes are exported"),
+            ("wifi-off", tr("Offline processing"), tr("No network calls, telemetry or analytics")),
+            ("lock", tr("Read-only source"), tr("The original export file is never modified")),
+            ("shield", tr("No secret logging"), tr("Passwords, TOTP and keys are never logged")),
+            ("check-circle", tr("Approval required"), tr("Only approved changes are exported")),
         ]
         for i, (ic, t1, t2) in enumerate(checks):
             cell = QHBoxLayout()
@@ -264,14 +272,14 @@ class DashboardPage(BasePage):
     # ------------------------------------------------------------------
     def _toggle_all(self) -> None:
         self.show_all_activity = not self.show_all_activity
-        self.view_all.setText("Show less" if self.show_all_activity else "View all")
+        self.view_all.setText(tr("Show less") if self.show_all_activity else tr("View all"))
         self._render_activity()
 
     def _render_activity(self) -> None:
         clear_layout(self.activity_box)
         acts = self.state.activities
         if not acts:
-            lbl = QLabel("No activity yet. Import a Bitwarden JSON export to begin.")
+            lbl = QLabel(tr("No activity yet. Import a Bitwarden JSON export to begin."))
             lbl.setObjectName("Muted")
             lbl.setWordWrap(True)
             self.activity_box.addWidget(lbl)
@@ -305,8 +313,10 @@ class DashboardPage(BasePage):
         c["passkeys"].set_value(s.passkeys, s.pct(s.passkey_items))
         c["duplicates"].set_value(s.duplicate_items, s.pct(s.duplicate_items))
         c["uncategorized"].set_value(s.uncategorized, s.pct(s.uncategorized))
-        c["passkeys"].setToolTip(f"{s.passkeys} passkeys in {s.passkey_items} items")
-        c["duplicates"].setToolTip(f"{s.duplicate_items} items in {s.duplicate_groups} groups")
+        c["passkeys"].setToolTip(tr("{a} passkeys in {b} items").format(a=s.passkeys, b=s.passkey_items))
+        c["duplicates"].setToolTip(
+            tr("{a} items in {b} groups").format(a=s.duplicate_items, b=s.duplicate_groups)
+        )
 
         pending = self.state.review.pending_count()
         approved = len(self.state.review.approved())
@@ -315,40 +325,42 @@ class DashboardPage(BasePage):
                 "BannerNeutral",
                 "upload",
                 theme.ACCENT,
-                "Import a vault to begin",
-                "Load an unencrypted Bitwarden JSON export. Nothing leaves this device.",
+                tr("Import a vault to begin"),
+                tr("Load an unencrypted Bitwarden JSON export. Nothing leaves this device."),
             )
         elif pending:
             self._banner(
                 "BannerNeutral",
                 "review",
                 theme.ACCENT,
-                f"{pending} change{'s' if pending != 1 else ''} awaiting review",
-                "Approve or reject proposed changes before exporting.",
+                tr("Changes awaiting review: {n}").format(n=pending),
+                tr("Approve or reject proposed changes before exporting."),
             )
         else:
             done = (
-                f"{approved} approved change{'s' if approved != 1 else ''} ready to export."
+                tr("Approved changes ready to export: {n}.").format(n=approved)
                 if approved
-                else "Review the suggested changes and export your organized vault."
+                else tr("Review the suggested changes and export your organized vault.")
             )
-            self._banner("Banner", "check-circle", theme.SUCCESS, "Ready to organize!", done)
+            self._banner("Banner", "check-circle", theme.SUCCESS, tr("Ready to organize!"), done)
         self.btn_export.setEnabled(self.state.has_vault)
 
         # donut by item type (+ passkeys share of logins shown in legend)
         segs = [
-            ("Login", s.logins, theme.BLUE),
-            ("Secure Notes", s.notes, theme.PURPLE),
-            ("Cards", s.cards, theme.SUCCESS),
-            ("Identities", s.identities, theme.TEAL),
-            ("Others", s.other_types, "#D9A066"),
+            (tr("Login"), s.logins, theme.BLUE),
+            (tr("Secure Notes"), s.notes, theme.PURPLE),
+            (tr("Cards"), s.cards, theme.SUCCESS),
+            (tr("Identities"), s.identities, theme.TEAL),
+            (tr("Others"), s.other_types, "#D9A066"),
         ]
-        self.donut.set_data(segs, f"{s.total:,}")
+        self.donut.set_data(segs, f"{s.total:,}", tr("Total Items"))
         clear_layout(self.legend)
-        for name, n, color in segs[:4] + [("Passkeys", s.passkey_items, "#9B7BFF"), segs[4]]:
+        for name, n, color in segs[:4] + [(tr("Passkeys"), s.passkey_items, "#9B7BFF"), segs[4]]:
             self.legend.addWidget(LegendRow(name, f"{s.pct(n):.1f}%", color))
         src = self.state.vault.source_path if self.state.vault else None
-        self.sec_source.setText(f"Source file opened read-only: {src}" if src else "No source file opened.")
+        self.sec_source.setText(
+            tr("Source file opened read-only: {p}").format(p=src) if src else tr("No source file opened.")
+        )
 
     def _banner(self, obj: str, icon_name: str, color: str, title: str, text: str) -> None:
         self.banner.setObjectName(obj)
@@ -369,9 +381,9 @@ def _ago(when) -> str:
 
     secs = int((datetime.now() - when).total_seconds())
     if secs < 60:
-        return "just now"
+        return tr("just now")
     if secs < 3600:
-        return f"{secs // 60} min ago"
+        return tr("{n} min ago").format(n=secs // 60)
     if secs < 86400:
-        return f"{secs // 3600} h ago"
+        return tr("{n} h ago").format(n=secs // 3600)
     return when.strftime("%Y-%m-%d %H:%M")

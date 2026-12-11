@@ -84,8 +84,20 @@ def test_no_network_modules_imported():
 
 def test_no_clipboard_usage():
     for path in _py_files():
-        text = path.read_text(encoding="utf-8")
-        assert "clipboard" not in text.lower() or "copied to the clipboard" in text, path.name
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        # No clipboard API anywhere in code (identifiers/attributes); UI text may mention it.
+        for node in ast.walk(tree):
+            name = (
+                node.id
+                if isinstance(node, ast.Name)
+                else node.attr
+                if isinstance(node, ast.Attribute)
+                else ""
+            )
+            assert "clipboard" not in name.lower(), f"{path.name}: {name}"
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names]
+                assert not any("clipboard" in n.lower() for n in names), path.name
 
 
 def test_no_network_calls_at_runtime(monkeypatch, vault_file, tmp_path):

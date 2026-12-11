@@ -36,6 +36,7 @@ class Settings:
     category_folder_prefix: str = ""
     write_report: bool = True
     max_file_mb: int = 512
+    language: str = "ru"
     categories: list[dict[str, Any]] = field(
         default_factory=lambda: [c.to_dict() for c in default_categories()]
     )
@@ -60,6 +61,8 @@ class Settings:
         self.similarity_threshold = min(1.0, max(0.5, float(self.similarity_threshold)))
         self.max_file_mb = min(4096, max(1, int(self.max_file_mb)))
         self.category_folder_prefix = str(self.category_folder_prefix)[:60]
+        if self.language not in ("ru", "en"):
+            self.language = "ru"
         return self
 
 

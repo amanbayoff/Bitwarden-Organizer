@@ -11,6 +11,7 @@ from app.core.review_manager import (
     ChangeStatus,
     ReviewError,
 )
+from app.i18n import tr
 from app.services.app_state import AppState
 from app.ui import dialogs, theme
 from app.ui.base import BasePage
@@ -43,13 +44,13 @@ class ReviewPage(BasePage):
 
     def __init__(self, state: AppState, parent: QWidget | None = None) -> None:
         super().__init__(state, parent)
-        self.b_export = self.header.add_action(button("Export Results", "download", "Primary"))
+        self.b_export = self.header.add_action(button(tr("Export Results"), "download", "Primary"))
         self.b_export.clicked.connect(self.request_export)
         stats = QHBoxLayout()
         stats.setSpacing(14)
-        self.c_pending = StatCard("clock", "Pending", theme.WARNING, show_meter=False)
-        self.c_approved = StatCard("check-circle", "Approved", theme.SUCCESS, show_meter=False)
-        self.c_rejected = StatCard("x", "Rejected", theme.ERROR, show_meter=False)
+        self.c_pending = StatCard("clock", tr("Pending"), theme.WARNING, show_meter=False)
+        self.c_approved = StatCard("check-circle", tr("Approved"), theme.SUCCESS, show_meter=False)
+        self.c_rejected = StatCard("x", tr("Rejected"), theme.ERROR, show_meter=False)
         for c in (self.c_pending, self.c_approved, self.c_rejected):
             c.setMinimumHeight(84)
             stats.addWidget(c)
@@ -59,41 +60,47 @@ class ReviewPage(BasePage):
         bar.setSpacing(8)
         self.f_status = QComboBox()
         self.f_status.setAccessibleName("Status filter")
-        self.f_status.addItem("All statuses", "")
+        self.f_status.addItem(tr("All statuses"), "")
         for s in ChangeStatus:
-            self.f_status.addItem(s.value, s.value)
+            self.f_status.addItem(tr(s.value), s.value)
         self.f_action = QComboBox()
         self.f_action.setAccessibleName("Action filter")
-        self.f_action.addItem("All actions", "")
+        self.f_action.addItem(tr("All actions"), "")
         for a in ChangeAction:
-            self.f_action.addItem(a.value, a.value)
+            self.f_action.addItem(tr(a.value), a.value)
         bar.addWidget(self.f_status)
         bar.addWidget(self.f_action)
         bar.addStretch(1)
-        self.body.addLayout(bar)
+        filter_bar = bar
         bar = QHBoxLayout()
         bar.setSpacing(8)
-        self.b_select_all = button("Select All", "check", on_click=self.select_all)
-        self.b_approve = button("Approve Selected", "check", "Success", on_click=self.approve_selected)
-        self.b_reject = button("Reject Selected", "x", "Danger", on_click=self.reject_selected)
-        self.b_edit = button("Edit…", "edit", on_click=self.edit_current)
-        self.b_undo = button("Undo", "undo", tooltip="Undo the last review action", on_click=self.undo)
-        self.b_remove = button(
-            "Remove", "trash", tooltip="Remove selected proposals", on_click=self.remove_selected
+        self.b_select_all = button(tr("Select All"), "check", on_click=self.select_all)
+        self.b_approve = button(tr("Approve Selected"), "check", "Success", on_click=self.approve_selected)
+        self.b_reject = button(tr("Reject Selected"), "x", "Danger", on_click=self.reject_selected)
+        self.b_edit = button(tr("Edit…"), "edit", on_click=self.edit_current)
+        self.b_undo = button(
+            tr("Undo"), "undo", tooltip=tr("Undo the last review action"), on_click=self.undo
         )
-        for b in (self.b_select_all, self.b_approve, self.b_reject, self.b_edit, self.b_undo, self.b_remove):
+        self.b_remove = button(
+            tr("Remove"), "trash", tooltip=tr("Remove selected proposals"), on_click=self.remove_selected
+        )
+        # Two rows so the page fits 1100 px wide windows with longer (Russian) labels.
+        filter_bar.addWidget(self.b_select_all)
+        filter_bar.addWidget(self.b_undo)
+        for b in (self.b_approve, self.b_reject, self.b_edit, self.b_remove):
             bar.addWidget(b)
         bar.addStretch(1)
+        self.body.addLayout(filter_bar)
         self.body.addLayout(bar)
 
         self.model = RowsModel(
             [
-                ("item", "Item"),
-                ("action", "Action"),
-                ("original", "Original Value"),
-                ("proposed", "Proposed Value"),
-                ("status", "Status"),
-                ("source", "Source"),
+                ("item", tr("Item")),
+                ("action", tr("Action")),
+                ("original", tr("Original Value")),
+                ("proposed", tr("Proposed Value")),
+                ("status", tr("Status")),
+                ("source", tr("Source")),
             ],
             checkable=True,
         )
@@ -105,7 +112,8 @@ class ReviewPage(BasePage):
         self.table.doubleClicked.connect(lambda _i: self.edit_current())
         self.body.addWidget(self.table, 1)
         self.empty_hint = Banner(
-            "info", "No proposals yet. Use Categories, Duplicates, Rename or All Items to propose changes."
+            "info",
+            tr("No proposals yet. Use Categories, Duplicates, Rename or All Items to propose changes."),
         )
         self.body.addWidget(self.empty_hint)
         self.f_status.currentIndexChanged.connect(self._filter)
@@ -118,16 +126,19 @@ class ReviewPage(BasePage):
         checked = {r["_id"] for r in self.model.checked_rows()}
         rows = []
         for c in self.state.review.changes:
+            is_cat = c.action is ChangeAction.CHANGE_CATEGORY
             rows.append(
                 {
                     "_id": c.change_id,
                     "_key": c.item_key,
                     "_checked": c.change_id in checked,
-                    "item": c.item_name or "(unnamed)",
-                    "action": c.action.value,
-                    "original": c.original or "—",
-                    "proposed": c.proposed or "—",
-                    "status": c.status.value,
+                    "item": c.item_name or tr("(unnamed)"),
+                    "action": tr(c.action.value),
+                    "_filter:action": c.action.value,
+                    "original": (tr(c.original) if is_cat else c.original) or "—",
+                    "proposed": (tr(c.proposed) if is_cat else c.proposed) or "—",
+                    "status": tr(c.status.value),
+                    "_filter:status": c.status.value,
                     "source": c.source,
                     "_color:status": status_color(c.status.value),
                     "_color:action": ACTION_COLORS[c.action],
@@ -187,28 +198,29 @@ class ReviewPage(BasePage):
             if confirmed is None:
                 confirmed = dialogs.confirm(
                     self,
-                    "Approve deletions",
-                    f"You are approving {len(deletes)} deletion"
-                    f"{'s' if len(deletes) != 1 else ''}. The items will be omitted from the "
-                    "exported file (the original file stays unchanged). Continue?",
+                    tr("Approve deletions"),
+                    tr(
+                        "Deletions to approve: {n}. The items will be omitted from the "
+                        "exported file (the original file stays unchanged). Continue?"
+                    ).format(n=len(deletes)),
                     danger=True,
                 )
             if not confirmed:
                 return 0
         n = self.state.review.approve(ids)
-        self._after(f"Approved {n} change{'s' if n != 1 else ''}")
+        self._after(tr("Changes approved: {n}").format(n=n))
         return n
 
     def reject_selected(self) -> int:
         ids = self._target_ids()
         n = self.state.review.reject(ids)
-        self._after(f"Rejected {n} change{'s' if n != 1 else ''}")
+        self._after(tr("Changes rejected: {n}").format(n=n))
         return n
 
     def remove_selected(self) -> int:
         ids = self._target_ids()
         n = self.state.review.remove(ids)
-        self._after(f"Removed {n} proposal{'s' if n != 1 else ''}")
+        self._after(tr("Proposals removed: {n}").format(n=n))
         return n
 
     def edit_current(self, new_value: str | None = None) -> bool:
@@ -223,36 +235,38 @@ class ReviewPage(BasePage):
         c = self.state.review.get(ids[0])
         if c.action not in EDITABLE_ACTIONS:
             dialogs.info(
-                self, "Not editable", "Delete proposals cannot be edited; reject or remove them instead."
+                self,
+                tr("Not editable"),
+                tr("Delete proposals cannot be edited; reject or remove them instead."),
             )
             return False
         if new_value is None:
             if c.action is ChangeAction.CHANGE_CATEGORY:
-                new_value = dialogs.ask_choice(
-                    self, "Edit category", "Category:", self.state.categorizer().names, c.proposed, False
+                new_value = dialogs.ask_category(
+                    self, tr("Edit category"), tr("Category:"), self.state.categorizer().names, c.proposed
                 )
             elif c.action is ChangeAction.MOVE_FOLDER and self.state.vault:
                 new_value = dialogs.ask_choice(
-                    self, "Edit folder", "Folder:", self.state.vault.folder_names, c.proposed
+                    self, tr("Edit folder"), tr("Folder:"), self.state.vault.folder_names, c.proposed
                 )
             else:
-                new_value = dialogs.ask_text(self, "Edit proposal", "Proposed value:", c.proposed)
+                new_value = dialogs.ask_text(self, tr("Edit proposal"), tr("Proposed value:"), c.proposed)
         if not new_value:
             return False
         try:
             self.state.review.edit(c.change_id, new_value)
         except ReviewError as exc:
-            dialogs.info(self, "Cannot edit", str(exc))
+            dialogs.info(self, tr("Cannot edit"), tr(str(exc)))
             return False
-        self._after("Edited proposal (needs approval again)")
+        self._after(tr("Edited proposal (needs approval again)"))
         return True
 
     def undo(self) -> bool:
         ok = self.state.review.undo()
         if ok:
-            self._after("Undid last review action")
+            self._after(tr("Undid last review action"))
         return ok
 
     def _after(self, msg: str) -> None:
-        self.state.add_activity("Review updated", msg, "info")
+        self.state.add_activity(tr("Review updated"), msg, "info")
         self.state.review_updated()

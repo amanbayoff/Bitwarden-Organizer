@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass
 
 from app.core.domains import domain_label, extract_host
+from app.i18n import tr
 from app.models.vault import VaultItem
 
 BRANDS: dict[str, str] = {
@@ -259,11 +260,11 @@ def suggest_name(name: str, website_domain: str = "") -> tuple[str, float, str]:
         result.pop(0)
     suggested = " ".join(result).strip() or raw
     if known_brand:
-        conf, reason = 0.95, "Recognised brand name"
+        conf, reason = 0.95, tr("Recognised brand name")
     elif domain_brand:
-        conf, reason = 0.85, "Derived from website domain"
+        conf, reason = 0.85, tr("Derived from website domain")
     else:
-        conf, reason = 0.6, "Standardised capitalisation"
+        conf, reason = 0.6, tr("Standardised capitalisation")
     return suggested, conf, reason
 
 

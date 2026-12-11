@@ -29,7 +29,8 @@ Everything runs on your computer. No cloud, no API calls, no telemetry.
 | **Smart Rename** | `google.com login → Google`, `INSTAGRAM ACCOUNT → Instagram`, `fb personal → Facebook Personal`, `Microsoft acc 2 → Microsoft Account 2`. Suggestions are editable and must be approved. |
 | **Review Changes** | Rename / Move to Folder / Change Category / Delete proposals with original value, proposed value, action and status. Approve, Reject, Edit, Select All, Approve Selected, Reject Selected, Undo, Remove. |
 | **JSON Export** | Applies **only approved** changes to a deep copy of the original document, validates it, writes atomically to a *new* file and creates a Markdown summary report. |
-| **Settings** | Confidence threshold, duplicate similarity, import size limit, category-as-folder behaviour, report generation, category reset. |
+| **Settings** | Confidence threshold, duplicate similarity, import size limit, category-as-folder behaviour, report generation, category reset, interface language. |
+| **Russian interface** | The UI is in **Russian by default** (Русский интерфейс по умолчанию). English can be selected in *Настройки → Язык интерфейса*; the change applies after restarting the app. Category names, statuses, messages and the export report are translated; category folders created on export use the translated category name. |
 
 <details>
 <summary>More screenshots</summary>

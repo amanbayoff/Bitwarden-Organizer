@@ -7,6 +7,7 @@ import copy
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.categorizer import default_categories
+from app.i18n import tr
 from app.services.app_state import AppState
 from app.services.settings_store import Settings
 from app.ui import dialogs, theme
@@ -33,14 +35,16 @@ class SettingsPage(BasePage):
 
     def __init__(self, state: AppState, parent: QWidget | None = None) -> None:
         super().__init__(state, parent)
-        self.b_save = self.header.add_action(button("Save Settings", "check", "Primary", on_click=self.save))
+        self.b_save = self.header.add_action(
+            button(tr("Save Settings"), "check", "Primary", on_click=self.save)
+        )
         inner = QWidget()
         col = QVBoxLayout(inner)
         col.setContentsMargins(0, 0, 8, 0)
         col.setSpacing(14)
 
         an = Card()
-        t = QLabel("Analysis")
+        t = QLabel(tr("Analysis"))
         t.setObjectName("SectionTitle")
         an.lay.addWidget(t)
         f = QFormLayout()
@@ -51,66 +55,77 @@ class SettingsPage(BasePage):
         self.conf.setRange(0.0, 1.0)
         self.conf.setSingleStep(0.05)
         self.conf.setDecimals(2)
-        self.conf.setToolTip("Category matches below this value stay suggestions")
+        self.conf.setToolTip(tr("Category matches below this value stay suggestions"))
         self.sim = QDoubleSpinBox()
         self.sim.setRange(0.5, 1.0)
         self.sim.setSingleStep(0.01)
         self.sim.setDecimals(2)
-        self.sim.setToolTip("Name similarity required for 'Similar name' duplicates")
+        self.sim.setToolTip(tr("Name similarity required for 'Similar name' duplicates"))
         self.max_mb = QSpinBox()
         self.max_mb.setRange(1, 4096)
-        self.max_mb.setSuffix(" MiB")
+        self.max_mb.setSuffix(tr(" MiB"))
         for w in (self.conf, self.sim, self.max_mb):
             w.setMaximumWidth(180)
-        f.addRow("Category confidence threshold", self.conf)
-        f.addRow("Duplicate name similarity", self.sim)
-        f.addRow("Maximum import size", self.max_mb)
+        f.addRow(tr("Category confidence threshold"), self.conf)
+        f.addRow(tr("Duplicate name similarity"), self.sim)
+        f.addRow(tr("Maximum import size"), self.max_mb)
+        self.lang = QComboBox()
+        self.lang.setAccessibleName("Language")
+        self.lang.addItem("Русский", "ru")
+        self.lang.addItem("English", "en")
+        self.lang.setMaximumWidth(180)
+        self.lang.setToolTip(tr("The interface language changes after restarting the app."))
+        f.addRow(tr("Interface language"), self.lang)
         an.lay.addLayout(f)
         col.addWidget(an)
 
         ex = Card()
-        t = QLabel("Export")
+        t = QLabel(tr("Export"))
         t.setObjectName("SectionTitle")
         ex.lay.addWidget(t)
-        self.cat_folders = QCheckBox("Apply approved category changes as Bitwarden folders")
-        self.cat_folders.setToolTip("Bitwarden has no category field; folders are used instead.")
+        self.cat_folders = QCheckBox(tr("Apply approved category changes as Bitwarden folders"))
+        self.cat_folders.setToolTip(tr("Bitwarden has no category field; folders are used instead."))
         self.prefix = QLineEdit()
-        self.prefix.setPlaceholderText("Optional, e.g. 'Categories/' for nested folders")
-        self.report = QCheckBox("Write a summary report next to the export (_report.md)")
+        self.prefix.setPlaceholderText(tr("Optional, e.g. 'Categories/' for nested folders"))
+        self.report = QCheckBox(tr("Write a summary report next to the export (_report.md)"))
         ex.lay.addWidget(self.cat_folders)
         pf = QFormLayout()
-        pf.addRow("Category folder prefix", self.prefix)
+        pf.addRow(tr("Category folder prefix"), self.prefix)
         ex.lay.addLayout(pf)
         ex.lay.addWidget(self.report)
         col.addWidget(ex)
 
         cats = Card()
-        t = QLabel("Categories")
+        t = QLabel(tr("Categories"))
         t.setObjectName("SectionTitle")
         cats.lay.addWidget(t)
-        lbl = QLabel("Custom categories and rules are edited on the Categories page.")
+        lbl = QLabel(tr("Custom categories and rules are edited on the Categories page."))
         lbl.setObjectName("Muted")
         cats.lay.addWidget(lbl)
         row = QHBoxLayout()
-        row.addWidget(button("Open Categories", "folder", on_click=lambda: state.navigate.emit("categories")))
-        row.addWidget(button("Restore Default Categories", "refresh", on_click=self.restore_categories))
+        row.addWidget(
+            button(tr("Open Categories"), "folder", on_click=lambda: state.navigate.emit("categories"))
+        )
+        row.addWidget(button(tr("Restore Default Categories"), "refresh", on_click=self.restore_categories))
         row.addStretch(1)
         cats.lay.addLayout(row)
         col.addWidget(cats)
 
         sec = Card()
-        t = QLabel("Privacy & Security")
+        t = QLabel(tr("Privacy & Security"))
         t.setObjectName("SectionTitle")
         sec.lay.addWidget(t)
         for ic, text in (
-            ("wifi-off", "Fully offline: no network requests, telemetry, analytics or updates."),
-            ("lock", "The imported file is opened read-only and is never overwritten."),
+            ("wifi-off", tr("Fully offline: no network requests, telemetry, analytics or updates.")),
+            ("lock", tr("The imported file is opened read-only and is never overwritten.")),
             (
                 "shield",
-                "Passwords, TOTP secrets, notes and passkey keys are never displayed, "
-                "logged or copied to the clipboard.",
+                tr(
+                    "Passwords, TOTP secrets, notes and passkey keys are never displayed, "
+                    "logged or copied to the clipboard."
+                ),
             ),
-            ("check-circle", "Exports are written atomically and contain only approved changes."),
+            ("check-circle", tr("Exports are written atomically and contain only approved changes.")),
         ):
             r = QHBoxLayout()
             r.addWidget(IconLabel(ic, theme.SUCCESS, 18))
@@ -126,17 +141,17 @@ class SettingsPage(BasePage):
         col.addWidget(sec)
 
         about = Card()
-        t = QLabel("About")
+        t = QLabel(tr("About"))
         t.setObjectName("SectionTitle")
         about.lay.addWidget(t)
         self.about = QLabel(
-            f"{APP_NAME} v{__version__}\nLocal-first organizer for Bitwarden "
-            "JSON exports. Not affiliated with Bitwarden, Inc."
+            f"{APP_NAME} v{__version__}\n"
+            + tr("Local-first organizer for Bitwarden JSON exports. Not affiliated with Bitwarden, Inc.")
         )
         self.about.setObjectName("Muted")
         about.lay.addWidget(self.about)
         rr = QHBoxLayout()
-        rr.addWidget(button("Reset to Defaults", "undo", on_click=self.reset_defaults))
+        rr.addWidget(button(tr("Reset to Defaults"), "undo", on_click=self.reset_defaults))
         rr.addStretch(1)
         about.lay.addLayout(rr)
         col.addWidget(about)
@@ -152,7 +167,8 @@ class SettingsPage(BasePage):
         self.cat_folders.setChecked(s.categories_as_folders)
         self.prefix.setText(s.category_folder_prefix)
         self.report.setChecked(s.write_report)
-        self.paths.setText(f"Settings file: {self.state.store.path}")
+        self.lang.setCurrentIndex(max(0, self.lang.findData(s.language)))
+        self.paths.setText(tr("Settings file: {p}").format(p=self.state.store.path))
 
     def on_review_changed(self) -> None:
         pass
@@ -165,17 +181,26 @@ class SettingsPage(BasePage):
         s.categories_as_folders = self.cat_folders.isChecked()
         s.category_folder_prefix = self.prefix.text()
         s.write_report = self.report.isChecked()
+        s.language = self.lang.currentData() or "ru"
         return s
 
     def save(self) -> None:
-        self.state.update_settings(self.collect())
+        new = self.collect()
+        changed_lang = new.language != self.state.settings.language
+        self.state.update_settings(new)
+        if changed_lang and not getattr(self.window(), "quiet", True):
+            dialogs.info(
+                self,
+                tr("Interface language"),
+                tr("The interface language changes after restarting the app."),
+            )
 
     def restore_categories(self, confirmed: bool | None = None) -> None:
         if confirmed is None:
             confirmed = dialogs.confirm(
                 self,
-                "Restore categories",
-                "Replace all categories and rules with the defaults? Custom categories will be removed.",
+                tr("Restore categories"),
+                tr("Replace all categories and rules with the defaults? Custom categories will be removed."),
             )
         if confirmed:
             s = copy.deepcopy(self.state.settings)
@@ -185,7 +210,7 @@ class SettingsPage(BasePage):
     def reset_defaults(self, confirmed: bool | None = None) -> None:
         if confirmed is None:
             confirmed = dialogs.confirm(
-                self, "Reset settings", "Reset all settings, including categories, to defaults?"
+                self, tr("Reset settings"), tr("Reset all settings, including categories, to defaults?")
             )
         if confirmed:
             self.state.update_settings(Settings())

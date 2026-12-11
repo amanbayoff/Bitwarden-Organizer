@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from app.core.categorizer import OTHER, Category
 from app.core.review_manager import ChangeAction, ReviewError
+from app.i18n import tr
 from app.services.app_state import AppState
 from app.ui import dialogs
 from app.ui.base import BasePage
@@ -56,7 +57,7 @@ class RuleDialog(QDialog):
 
     def __init__(self, parent: QWidget, cat: Category | None, existing: list[str]) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Edit category rules" if cat else "New category")
+        self.setWindowTitle(tr("Edit category rules") if cat else tr("New category"))
         self.setMinimumWidth(460)
         self.existing = existing
         self.original = cat.name if cat else None
@@ -67,14 +68,16 @@ class RuleDialog(QDialog):
         self.domains = QPlainTextEdit("\n".join(cat.domains) if cat else "")
         self.domains.setPlaceholderText("example.com\nsub.example.org")
         self.keywords = QPlainTextEdit("\n".join(cat.keywords) if cat else "")
-        self.keywords.setPlaceholderText("keyword (matched in item and folder names)")
-        form.addRow("Name", self.name)
-        form.addRow("Website domains\n(one per line)", self.domains)
-        form.addRow("Keywords\n(one per line)", self.keywords)
+        self.keywords.setPlaceholderText(tr("keyword (matched in item and folder names)"))
+        form.addRow(tr("Name"), self.name)
+        form.addRow(tr("Website domains\n(one per line)"), self.domains)
+        form.addRow(tr("Keywords\n(one per line)"), self.keywords)
         lay.addLayout(form)
         hint = QLabel(
-            "Rules use only domains, item names, usernames and folder names. "
-            "Passwords are never used for categorisation."
+            tr(
+                "Rules use only domains, item names, usernames and folder names. "
+                "Passwords are never used for categorisation."
+            )
         )
         hint.setObjectName("Muted")
         hint.setWordWrap(True)
@@ -89,10 +92,12 @@ class RuleDialog(QDialog):
     def _accept(self) -> None:
         name = self.name.text().strip()
         if not name:
-            dialogs.info(self, "Name required", "Please enter a category name.")
+            dialogs.info(self, tr("Name required"), tr("Please enter a category name."))
             return
         if name != self.original and name in self.existing:
-            dialogs.info(self, "Duplicate name", f"A category named '{name}' already exists.")
+            dialogs.info(
+                self, tr("Duplicate name"), tr("A category named '{name}' already exists.").format(name=name)
+            )
             return
         self.accept()
 
@@ -112,7 +117,7 @@ def _dot(color: str) -> QPixmap:
 
 
 class CategoriesPage(BasePage):
-    title = "Categories"
+    title = tr("Categories")
     subtitle = (
         "Smart categories from domains, names and folders. Uncertain matches stay "
         "suggestions until you queue and approve them."
@@ -122,42 +127,46 @@ class CategoriesPage(BasePage):
         super().__init__(state, parent)
         self.b_queue = self.header.add_action(
             button(
-                "Queue Confident Suggestions",
+                tr("Queue Confident Suggestions"),
                 "sparkles",
                 "Primary",
                 on_click=self.queue_confident,
-                tooltip="Create review proposals for matches at or above the confidence threshold",
+                tooltip=tr("Create review proposals for matches at or above the confidence threshold"),
             )
         )
         split = QSplitter(Qt.Orientation.Horizontal)
         split.setChildrenCollapsible(False)
 
         left = Card()
-        left.setMinimumWidth(240)
-        left.setMaximumWidth(320)
-        t = QLabel("Categories")
+        left.setMinimumWidth(300)
+        left.setMaximumWidth(360)
+        t = QLabel(tr("Categories"))
         t.setObjectName("SectionTitle")
         left.lay.addWidget(t)
         self.list = QListWidget()
         self.list.setStyleSheet("QListWidget { border: none; background: transparent; }")
         left.lay.addWidget(self.list, 1)
         row = QHBoxLayout()
-        row.addWidget(button("Add", "plus", on_click=self.add_category))
-        row.addWidget(button("Edit Rules", "edit", on_click=self.edit_category))
-        self.b_delete = button("", "trash", "Danger", "Delete custom category", on_click=self.delete_category)
+        row.addWidget(button(tr("Add"), "plus", on_click=self.add_category))
+        row.addWidget(button(tr("Edit Rules"), "edit", on_click=self.edit_category))
+        self.b_delete = button(
+            "", "trash", "Danger", tr("Delete custom category"), on_click=self.delete_category
+        )
         row.addWidget(self.b_delete)
         left.lay.addLayout(row)
         split.addWidget(left)
 
         right = Card()
-        hdr = QHBoxLayout()
         self.cat_title = QLabel("")
         self.cat_title.setObjectName("SectionTitle")
-        hdr.addWidget(self.cat_title, 1)
-        self.b_change = button("Change Category of Selected…", "tag", on_click=self.change_selected)
+        self.cat_title.setWordWrap(True)  # long (translated) titles must not widen the page
+        right.lay.addWidget(self.cat_title)
+        hdr = QHBoxLayout()
+        self.b_change = button(tr("Change Category of Selected…"), "tag", on_click=self.change_selected)
         hdr.addWidget(self.b_change)
-        self.b_view = button("Show in All Items", "list", on_click=self.show_in_all)
+        self.b_view = button(tr("Show in All Items"), "list", on_click=self.show_in_all)
         hdr.addWidget(self.b_view)
+        hdr.addStretch(1)
         right.lay.addLayout(hdr)
         self.rules_label = QLabel()
         self.rules_label.setObjectName("Muted")
@@ -165,7 +174,7 @@ class CategoriesPage(BasePage):
         right.lay.addWidget(self.rules_label)
         self.model = RowsModel(
             [
-                ("name", "Name"),
+                ("name", tr("Name")),
                 ("website", "Website"),
                 ("folder", "Folder"),
                 ("confidence", "Confidence"),
@@ -198,7 +207,7 @@ class CategoriesPage(BasePage):
         self.list.blockSignals(True)
         self.list.clear()
         for cat in self._categories():
-            li = QListWidgetItem(f"{cat.name}   ({counts.get(cat.name, 0)})")
+            li = QListWidgetItem(f"{tr(cat.name)}   ({counts.get(cat.name, 0)})")
             li.setData(Qt.ItemDataRole.UserRole, cat.name)
             li.setIcon(_dot(cat.color))
             self.list.addItem(li)
@@ -222,11 +231,12 @@ class CategoriesPage(BasePage):
             r = self.state.category_of(it)
             if r.category != name:
                 continue
+            manual = self.state.review.find(it.key, ChangeAction.CHANGE_CATEGORY)
             state = (
                 "Uncategorized"
                 if r.is_uncategorized
                 else "Manual"
-                if r.reason.startswith("Manual")
+                if manual is not None and r.confidence == 1.0
                 else "Confident"
                 if r.confidence >= thr
                 else "Suggestion"
@@ -234,24 +244,24 @@ class CategoriesPage(BasePage):
             rows.append(
                 {
                     "_key": it.key,
-                    "name": it.name or "(unnamed)",
+                    "name": it.name or tr("(unnamed)"),
                     "website": it.website,
                     "folder": self.state.folder_display(it),
                     "confidence": f"{r.confidence:.0%}",
                     "_sort:confidence": r.confidence,
                     "_color:confidence": confidence_color(r.confidence),
                     "reason": r.reason,
-                    "state": state,
+                    "state": tr(state),
                 }
             )
         self.model.set_rows(rows)
-        self.cat_title.setText(f"{name} — {len(rows)} item{'s' if len(rows) != 1 else ''}")
+        self.cat_title.setText(tr("{name} — items: {n}").format(name=tr(name), n=len(rows)))
         if cat:
             dom = ", ".join(cat.domains[:8]) + ("…" if len(cat.domains) > 8 else "")
             kw = ", ".join(cat.keywords[:10]) + ("…" if len(cat.keywords) > 10 else "")
             self.rules_label.setText(
-                f"Domains: {dom or '—'}\nKeywords: {kw or '—'}"
-                + ("" if not cat.builtin else "\nBuilt-in category")
+                tr("Domains: {d}\nKeywords: {k}").format(d=dom or "—", k=kw or "—")
+                + ("" if not cat.builtin else "\n" + tr("Built-in category"))
             )
 
     # ------------------------------------------------------------ actions
@@ -271,29 +281,31 @@ class CategoriesPage(BasePage):
                     it.key,
                     it.name,
                     ChangeAction.CHANGE_CATEGORY,
-                    it.folder_name or "No Folder",
+                    it.folder_name or tr("No Folder"),
                     r.category,
-                    f"Smart category ({r.confidence:.0%})",
+                    tr("Smart category ({p})").format(p=f"{r.confidence:.0%}"),
                 )
                 n += 1
             except ReviewError:
                 continue
         self.state.review_updated()
-        self.state.add_activity("Category suggestions queued", f"{n} proposals added", "info")
+        self.state.add_activity(
+            tr("Category suggestions queued"), tr("Proposals added: {n}").format(n=n), "info"
+        )
         dialogs.info(
             self,
-            "Suggestions queued",
-            f"{n} category proposal{'s' if n != 1 else ''} added to Review Changes.",
+            tr("Suggestions queued"),
+            tr("Category proposals added to Review Changes: {n}.").format(n=n),
         )
 
     def change_selected(self) -> None:
         rows = selected_source_rows(self.table)
         if not rows or not self.state.vault:
-            dialogs.info(self, "No selection", "Select one or more items first.")
+            dialogs.info(self, tr("No selection"), tr("Select one or more items first."))
             return
         names = [c.name for c in self._categories()]
-        new = dialogs.ask_choice(
-            self, "Change category", "New category:", names, self.selected_category(), False
+        new = dialogs.ask_category(
+            self, tr("Change category"), tr("New category:"), names, self.selected_category()
         )
         if not new:
             return
@@ -307,15 +319,17 @@ class CategoriesPage(BasePage):
                     it.key,
                     it.name,
                     ChangeAction.CHANGE_CATEGORY,
-                    it.folder_name or "No Folder",
+                    it.folder_name or tr("No Folder"),
                     new,
-                    "Manual",
+                    tr("Manual"),
                 )
                 n += 1
             except ReviewError:
                 pass
         self.state.review_updated()
-        self.state.add_activity("Category change proposed", f"{n} items → {new}", "info")
+        self.state.add_activity(
+            tr("Category change proposed"), tr("{n} items → {c}").format(n=n, c=tr(new)), "info"
+        )
 
     def show_in_all(self) -> None:
         self.state.navigate.emit("all_items:" + self.selected_category())
@@ -353,8 +367,11 @@ class CategoriesPage(BasePage):
             return
         if dialogs.confirm(
             self,
-            "Delete category",
-            f"Delete the custom category '{name}'? Its rules will be removed. Vault items are not affected.",
+            tr("Delete category"),
+            tr(
+                "Delete the custom category '{name}'? Its rules will be removed. "
+                "Vault items are not affected."
+            ).format(name=name),
             danger=True,
         ):
             self._save_categories([c for c in cats if c.name != name])

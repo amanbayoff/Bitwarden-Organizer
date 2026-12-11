@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from app.core.duplicate_detector import DuplicateKind
 from app.core.review_manager import ChangeAction, ChangeStatus, ReviewError
+from app.i18n import tr
 from app.services.app_state import AppState
 from app.ui import dialogs, theme
 from app.ui.base import BasePage
@@ -40,26 +41,28 @@ class DuplicatesPage(BasePage):
     def __init__(self, state: AppState, parent: QWidget | None = None) -> None:
         super().__init__(state, parent)
         self.b_mark = self.header.add_action(
-            button("Mark Checked for Deletion…", "trash", "Danger", on_click=self.mark_checked)
+            button(tr("Mark Checked for Deletion…"), "trash", "Danger", on_click=self.mark_checked)
         )
         self.body.addWidget(
             Banner(
                 "info",
-                "Nothing is ever deleted automatically. Checked items become Delete "
-                "proposals that you must approve in Review Changes before export. The original "
-                "file is never modified.",
+                tr(
+                    "Nothing is ever deleted automatically. Checked items become Delete "
+                    "proposals that you must approve in Review Changes before export. The original "
+                    "file is never modified."
+                ),
             )
         )
         bar = QHBoxLayout()
         self.f_kind = QComboBox()
-        self.f_kind.addItem("All groups", None)
+        self.f_kind.addItem(tr("All groups"), None)
         for k in DuplicateKind:
-            self.f_kind.addItem(k.value, k.value)
+            self.f_kind.addItem(tr(k.value), k.value)
         self.f_kind.setAccessibleName("Duplicate kind filter")
         self.f_kind.currentIndexChanged.connect(self.refresh)
         bar.addWidget(self.f_kind)
-        bar.addWidget(button("Expand All", on_click=lambda: self.tree.expandAll()))
-        bar.addWidget(button("Collapse All", on_click=lambda: self.tree.collapseAll()))
+        bar.addWidget(button(tr("Expand All"), on_click=lambda: self.tree.expandAll()))
+        bar.addWidget(button(tr("Collapse All"), on_click=lambda: self.tree.collapseAll()))
         bar.addStretch(1)
         self.summary = QLabel()
         self.summary.setObjectName("Muted")
@@ -68,7 +71,9 @@ class DuplicatesPage(BasePage):
 
         self.tree = QTreeWidget()
         self.tree.setColumnCount(6)
-        self.tree.setHeaderLabels(["Item", "Username", "Website", "Folder", "Revised", "Notes"])
+        self.tree.setHeaderLabels(
+            [tr(h) for h in ("Item", "Username", "Website", "Folder", "Revised", "Notes")]
+        )
         self.tree.setAlternatingRowColors(True)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setUniformRowHeights(True)
@@ -95,8 +100,13 @@ class DuplicatesPage(BasePage):
             shown += 1
             top = QTreeWidgetItem(
                 [
-                    f"Group {g.group_id}  ·  {g.kind.value}  ·  {g.confidence:.0%} confidence  ·  "
-                    f"{g.reason}  ·  {len(g.item_keys)} items"
+                    tr("Group {id}  ·  {kind}  ·  {conf} confidence  ·  {reason}  ·  items: {n}").format(
+                        id=g.group_id,
+                        kind=tr(g.kind.value),
+                        conf=f"{g.confidence:.0%}",
+                        reason=g.reason,
+                        n=len(g.item_keys),
+                    )
                 ]
             )
             top.setFont(0, bold)
@@ -111,12 +121,12 @@ class DuplicatesPage(BasePage):
                 pending = self.state.review.find(key, ChangeAction.DELETE)
                 notes = []
                 if it.has_passkey:
-                    notes.append("Has passkey")
+                    notes.append(tr("Has passkey"))
                 if pending and pending.status is not ChangeStatus.REJECTED:
-                    notes.append(f"Delete {pending.status.value.lower()}")
+                    notes.append(tr("Delete: {status}").format(status=tr(pending.status.value).lower()))
                 child = QTreeWidgetItem(
                     [
-                        it.name or "(unnamed)",
+                        it.name or tr("(unnamed)"),
                         it.username,
                         it.website,
                         self.state.folder_display(it),
@@ -136,7 +146,11 @@ class DuplicatesPage(BasePage):
             top.setFirstColumnSpanned(True)
         self.tree.blockSignals(False)
         items = len(a.duplicate_keys())
-        self.summary.setText(f"{shown} of {len(a.duplicates)} groups · {items} items involved")
+        self.summary.setText(
+            tr("{shown} of {total} groups · {items} items involved").format(
+                shown=shown, total=len(a.duplicates), items=items
+            )
+        )
         self._update_mark_button()
 
     def _checked(self) -> list[tuple[QTreeWidgetItem, str]]:
@@ -173,21 +187,26 @@ class DuplicatesPage(BasePage):
                 top.child(j).checkState(0) == Qt.CheckState.Checked for j in range(top.childCount())
             ):
                 dialogs.info(
-                    self, "Keep at least one", f"{top.text(0)}: leave at least one item unchecked to keep it."
+                    self,
+                    tr("Keep at least one"),
+                    tr("{group}: leave at least one item unchecked to keep it.").format(group=top.text(0)),
                 )
                 return 0
         has_pk = any(
             self.state.vault.item_by_key(k).has_passkey for _, k in checked if self.state.vault.item_by_key(k)
         )
         msg = (
-            f"Propose deleting {len(checked)} item{'s' if len(checked) != 1 else ''}?\n\n"
-            "They will be removed from the exported file only after you approve the "
-            "proposals in Review Changes."
+            tr("Propose deleting items: {n}?").format(n=len(checked))
+            + "\n\n"
+            + tr(
+                "They will be removed from the exported file only after you approve the "
+                "proposals in Review Changes."
+            )
         )
         if has_pk:
-            msg += "\n\nWarning: at least one checked item contains a passkey."
+            msg += "\n\n" + tr("Warning: at least one checked item contains a passkey.")
         if confirmed is None:
-            confirmed = dialogs.confirm(self, "Confirm delete proposal", msg, danger=True)
+            confirmed = dialogs.confirm(self, tr("Confirm delete proposal"), msg, danger=True)
         if not confirmed:
             return 0
         n = 0
@@ -200,13 +219,15 @@ class DuplicatesPage(BasePage):
                     key,
                     it.name,
                     ChangeAction.DELETE,
-                    it.name or "(item)",
-                    "Delete item",
-                    "Duplicate detector",
+                    it.name or tr("(item)"),
+                    tr("Delete item"),
+                    tr("Duplicate detector"),
                 )
                 n += 1
             except ReviewError:
                 pass
         self.state.review_updated()
-        self.state.add_activity("Deletion proposed", f"{n} duplicate items marked", "warning")
+        self.state.add_activity(
+            tr("Deletion proposed"), tr("Duplicate items marked: {n}").format(n=n), "warning"
+        )
         return n

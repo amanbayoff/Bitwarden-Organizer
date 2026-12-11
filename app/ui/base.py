@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
+from app.i18n import tr
 from app.services.app_state import AppState
 from app.ui.widgets import EmptyState, PageHeader
 
@@ -19,17 +20,31 @@ class BasePage(QWidget):
         super().__init__(parent)
         self.state = state
         self.setObjectName(f"Page_{type(self).__name__}")
-        outer = QVBoxLayout(self)
+        # The whole page sits in a scroll area so that it always fits the window,
+        # whatever the system font / DPI (content scrolls instead of overflowing).
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        self.scroller = QScrollArea()
+        self.scroller.setWidgetResizable(True)
+        self.scroller.setFrameShape(QFrame.Shape.NoFrame)
+        inner = QWidget()
+        inner.setObjectName("PageBody")
+        self.scroller.setWidget(inner)
+        root.addWidget(self.scroller)
+        outer = QVBoxLayout(inner)
         outer.setContentsMargins(28, 24, 28, 24)
         outer.setSpacing(18)
-        self.header = PageHeader(self.title, self.subtitle)
+        self.page_layout = outer
+        self.header = PageHeader(tr(self.title), tr(self.subtitle) if self.subtitle else "")
         outer.addWidget(self.header)
         self.stack = QStackedWidget()
         outer.addWidget(self.stack, 1)
         self.empty = EmptyState(
-            "No vault loaded",
-            "Import an unencrypted Bitwarden JSON export to get started.\n"
-            "Everything is processed locally on this device.",
+            tr("No vault loaded"),
+            tr(
+                "Import an unencrypted Bitwarden JSON export to get started.\n"
+                "Everything is processed locally on this device."
+            ),
         )
         self.empty.action_clicked.connect(lambda: state.navigate.emit("import"))
         self.content = QWidget()

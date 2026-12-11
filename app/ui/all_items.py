@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.review_manager import ChangeAction, ReviewError
+from app.i18n import tr
 from app.models.vault import VaultItem
 from app.services.app_state import AppState
 from app.ui import dialogs, icons, theme
@@ -31,7 +32,7 @@ from app.ui.widgets import (
 )
 
 ALL = "All"
-COLUMNS = [
+COLUMNS = [  # headers are translated by RowsModel
     ("name", "Name"),
     ("username", "Username"),
     ("website", "Website"),
@@ -51,7 +52,7 @@ class AllItemsPage(BasePage):
         bar = QHBoxLayout()
         bar.setSpacing(10)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search name, username, website, folder…")
+        self.search.setPlaceholderText(tr("Search name, username, website, folder…"))
         self.search.addAction(
             icons.icon("search", theme.TEXT_2, 16), QLineEdit.ActionPosition.LeadingPosition
         )
@@ -69,7 +70,7 @@ class AllItemsPage(BasePage):
         ):
             combo.setAccessibleName(f"{label} filter")
             combo.setMinimumWidth(130)
-            combo.setToolTip(f"Filter by {label.lower()}")
+            combo.setToolTip(tr("Filter by {what}").format(what=tr(label).lower()))
             bar.addWidget(combo, 1)
         self.count = QLabel()
         self.count.setObjectName("Muted")
@@ -89,7 +90,7 @@ class AllItemsPage(BasePage):
         self.details = Card()
         self.details.setMinimumWidth(270)
         self.details.setMaximumWidth(380)
-        self.d_title = QLabel("Select an item")
+        self.d_title = QLabel(tr("Select an item"))
         self.d_title.setObjectName("SectionTitle")
         self.d_title.setWordWrap(True)
         self.details.lay.addWidget(self.d_title)
@@ -100,12 +101,12 @@ class AllItemsPage(BasePage):
         self.details.lay.addStretch(1)
         acts = QVBoxLayout()
         acts.setSpacing(8)
-        self.b_rename = button("Propose Rename…", "pencil", on_click=self.propose_rename)
-        self.b_move = button("Move to Folder…", "folder", on_click=self.propose_move)
-        self.b_cat = button("Change Category…", "tag", on_click=self.propose_category)
+        self.b_rename = button(tr("Propose Rename…"), "pencil", on_click=self.propose_rename)
+        self.b_move = button(tr("Move to Folder…"), "folder", on_click=self.propose_move)
+        self.b_cat = button(tr("Change Category…"), "tag", on_click=self.propose_category)
         for b in (self.b_rename, self.b_move, self.b_cat):
             acts.addWidget(b)
-        note = QLabel("Proposals go to Review Changes and are applied only after approval.")
+        note = QLabel(tr("Proposals go to Review Changes and are applied only after approval."))
         note.setObjectName("Muted")
         note.setWordWrap(True)
         acts.addWidget(note)
@@ -134,13 +135,13 @@ class AllItemsPage(BasePage):
             rows.append(
                 {
                     "_key": it.key,
-                    "name": it.name or "(unnamed)",
+                    "name": it.name or tr("(unnamed)"),
                     "username": it.username,
                     "website": it.website,
-                    "type": it.type.label,
+                    "type": tr(it.type.label),
                     "folder": st.folder_display(it),
-                    "category": "Uncategorized" if cat.is_uncategorized else cat.category,
-                    "status": status,
+                    "category": tr("Uncategorized") if cat.is_uncategorized else tr(cat.category),
+                    "status": tr(status),
                     "_color:status": status_color(status),
                     "_color:type": theme.TYPE_COLORS.get(it.type.label),
                     "_color:category": confidence_color(cat.confidence),
@@ -148,10 +149,10 @@ class AllItemsPage(BasePage):
                 }
             )
         self.model.set_rows(rows)
-        self._fill_combo(self.f_type, "All types", sorted({r["type"] for r in rows}))
-        self._fill_combo(self.f_folder, "All folders", sorted({r["folder"] for r in rows}, key=str.lower))
-        self._fill_combo(self.f_cat, "All categories", sorted({r["category"] for r in rows}))
-        self._fill_combo(self.f_status, "All statuses", sorted({r["status"] for r in rows}))
+        self._fill_combo(self.f_type, tr("All types"), sorted({r["type"] for r in rows}))
+        self._fill_combo(self.f_folder, tr("All folders"), sorted({r["folder"] for r in rows}, key=str.lower))
+        self._fill_combo(self.f_cat, tr("All categories"), sorted({r["category"] for r in rows}))
+        self._fill_combo(self.f_status, tr("All statuses"), sorted({r["status"] for r in rows}))
         self._apply_filters()
         self._show_details()
 
@@ -168,8 +169,8 @@ class AllItemsPage(BasePage):
             status = self.state.item_status(it)
             r.update(
                 {
-                    "category": "Uncategorized" if cat.is_uncategorized else cat.category,
-                    "status": status,
+                    "category": tr("Uncategorized") if cat.is_uncategorized else tr(cat.category),
+                    "status": tr(status),
                     "_color:status": status_color(status),
                     "_color:category": confidence_color(cat.confidence),
                     "_tip:category": f"{cat.reason} ({cat.confidence:.0%})",
@@ -201,7 +202,9 @@ class AllItemsPage(BasePage):
         ):
             val = combo.currentData()
             self.proxy.set_filter(key, None if val in (None, ALL) else val)
-        self.count.setText(f"{self.proxy.rowCount()} of {self.model.rowCount()} items")
+        self.count.setText(
+            tr("{shown} of {total} items").format(shown=self.proxy.rowCount(), total=self.model.rowCount())
+        )
 
     def set_category_filter(self, category: str) -> None:
         i = self.f_cat.findText(category)
@@ -223,42 +226,44 @@ class AllItemsPage(BasePage):
         it = self._current()
         self._set_actions_enabled(it is not None)
         if it is None:
-            self.d_title.setText("Select an item")
+            self.d_title.setText(tr("Select an item"))
             return
         cat = self.state.category_of(it)
-        self.d_title.setText(it.name or "(unnamed)")
+        self.d_title.setText(it.name or tr("(unnamed)"))
 
         def add(label: str, value: str) -> None:
             v = QLabel(value or "—")
             v.setWordWrap(True)
             v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            lab = QLabel(label)
+            lab = QLabel(tr(label))
             lab.setObjectName("Muted")
             self.form.addRow(lab, v)
 
-        add("Type", it.type.label)
+        add("Type", tr(it.type.label))
         add("Username", it.username)
         add("Websites", "\n".join(it.uris[:6]) + ("\n…" if len(it.uris) > 6 else ""))
         add("Folder", self.state.folder_display(it))
-        add("Category", f"{cat.category} ({cat.confidence:.0%})\n{cat.reason}")
-        add("Password", "•••••••• (hidden)" if it.has_password else "None")
-        add("TOTP", "Configured (hidden)" if it.has_totp else "None")
-        add("Notes", "Present (hidden)" if it.has_notes else "None")
+        add("Category", f"{tr(cat.category)} ({cat.confidence:.0%})\n{cat.reason}")
+        add("Password", tr("•••••••• (hidden)") if it.has_password else tr("None"))
+        add("TOTP", tr("Configured (hidden)") if it.has_totp else tr("None"))
+        add("Notes", tr("Present (hidden)") if it.has_notes else tr("None"))
         add(
             "Custom fields",
-            ", ".join(n or "(unnamed)" for n in it.custom_field_names) if it.custom_field_names else "None",
+            ", ".join(n or tr("(unnamed)") for n in it.custom_field_names)
+            if it.custom_field_names
+            else tr("None"),
         )
-        add("Passkeys", str(len(it.fido2_credentials)) if it.fido2_credentials else "None")
-        add("Attachments", str(it.attachment_count) if it.attachment_count else "None")
+        add("Passkeys", str(len(it.fido2_credentials)) if it.fido2_credentials else tr("None"))
+        add("Attachments", str(it.attachment_count) if it.attachment_count else tr("None"))
         add("Revised", it.revision_date[:10])
-        add("Status", self.state.item_status(it))
+        add("Status", tr(self.state.item_status(it)))
 
     # ------------------------------------------------------------ proposals
     def propose_rename(self) -> None:
         it = self._current()
         if not it:
             return
-        new = dialogs.ask_text(self, "Propose rename", "New name:", it.name)
+        new = dialogs.ask_text(self, tr("Propose rename"), tr("New name:"), it.name)
         if new:
             self._propose(it, ChangeAction.RENAME, it.name, new)
 
@@ -267,12 +272,12 @@ class AllItemsPage(BasePage):
         if not it or not self.state.vault:
             return
         if self.state.vault.is_organization_export:
-            dialogs.info(self, "Not available", "Organization exports use collections, not folders.")
+            dialogs.info(self, tr("Not available"), tr("Organization exports use collections, not folders."))
             return
         new = dialogs.ask_choice(
             self,
-            "Move to folder",
-            "Folder (choose or type a new one):",
+            tr("Move to folder"),
+            tr("Folder (choose or type a new one):"),
             self.state.vault.folder_names,
             it.folder_name,
         )
@@ -285,14 +290,14 @@ class AllItemsPage(BasePage):
             return
         cur = self.state.category_of(it).category
         names = self.state.categorizer().names
-        new = dialogs.ask_choice(self, "Change category", "Category:", names, cur, False)
+        new = dialogs.ask_category(self, tr("Change category"), tr("Category:"), names, cur)
         if new:
-            self._propose(it, ChangeAction.CHANGE_CATEGORY, it.folder_name or "No Folder", new)
+            self._propose(it, ChangeAction.CHANGE_CATEGORY, it.folder_name or tr("No Folder"), new)
 
     def _propose(self, it: VaultItem, action: ChangeAction, orig: str, new: str) -> None:
         try:
-            self.state.propose(it, action, orig, new, "Manual")
+            self.state.propose(it, action, orig, new, tr("Manual"))
         except ReviewError as exc:
-            dialogs.info(self, "Nothing to propose", str(exc))
+            dialogs.info(self, tr("Nothing to propose"), str(exc))
             return
-        self.state.add_activity("Change proposed", f"{action.value}: {it.name}", "info")
+        self.state.add_activity(tr("Change proposed"), f"{tr(action.value)}: {it.name}", "info")

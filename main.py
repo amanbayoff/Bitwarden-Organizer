@@ -38,7 +38,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from PySide6.QtWidgets import QApplication
 
-    from app.services.settings_store import config_dir
+    from app.i18n import install_qt_translator, set_language
+    from app.services.settings_store import SettingsStore, config_dir
     from app.ui.theme import apply_theme
     from app.utils.logging_setup import setup_logging
 
@@ -49,15 +50,21 @@ def main(argv: list[str] | None = None) -> int:
     apply_theme(app)
 
     if args.self_test:
+        set_language("ru")
+        install_qt_translator(app)
         setup_logging(None)
         from app.selftest import run_self_test
 
         return run_self_test(args.report)
 
     setup_logging(config_dir() / "logs")
+    store = SettingsStore()
+    set_language(store.load().language)
+    install_qt_translator(app)
     from app.main_window import MainWindow
+    from app.services.app_state import AppState
 
-    win = MainWindow()
+    win = MainWindow(AppState(store))
     win.show()
     if args.file:
         win.start_import(args.file)

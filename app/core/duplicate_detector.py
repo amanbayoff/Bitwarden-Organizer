@@ -13,6 +13,7 @@ from difflib import SequenceMatcher
 from enum import Enum
 
 from app.core.domains import normalize_uri
+from app.i18n import tr
 from app.models.vault import VaultItem
 
 
@@ -77,7 +78,7 @@ class DuplicateDetector:
                 by_id[it.id].append(it)
         for group in by_id.values():
             for other in group[1:]:
-                edges.append((group[0].key, other.key, DuplicateKind.EXACT, 1.0, "Same item id"))
+                edges.append((group[0].key, other.key, DuplicateKind.EXACT, 1.0, tr("Same item id")))
 
         # 2) Exact: same type + name + username + URI set
         exact: dict[tuple, list[VaultItem]] = defaultdict(list)
@@ -88,7 +89,13 @@ class DuplicateDetector:
             if len(group) > 1 and (name or user or uris):
                 for other in group[1:]:
                     edges.append(
-                        (group[0].key, other.key, DuplicateKind.EXACT, 1.0, "Same name, username and website")
+                        (
+                            group[0].key,
+                            other.key,
+                            DuplicateKind.EXACT,
+                            1.0,
+                            tr("Same name, username and website"),
+                        )
                     )
 
         # 3) Likely: same username + same registrable domain, or same username + URI
@@ -104,7 +111,13 @@ class DuplicateDetector:
             if len(uniq) > 1:
                 for other in uniq[1:]:
                     edges.append(
-                        (uniq[0].key, other.key, DuplicateKind.LIKELY, 0.85, f"Same username on {dom}")
+                        (
+                            uniq[0].key,
+                            other.key,
+                            DuplicateKind.LIKELY,
+                            0.85,
+                            tr("Same username on {dom}").format(dom=dom),
+                        )
                     )
 
         # 4) Similar names (blocked by first 3 chars to stay O(n * block))
@@ -138,7 +151,7 @@ class DuplicateDetector:
                                 b.key,
                                 DuplicateKind.SIMILAR,
                                 round(0.5 + 0.2 * ratio, 2),
-                                "Similar item names",
+                                tr("Similar item names"),
                             )
                         )
 

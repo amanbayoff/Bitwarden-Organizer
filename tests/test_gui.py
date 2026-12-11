@@ -364,12 +364,32 @@ def test_layout_fits_minimum_size(qtbot, loaded):
     loaded.resize(MIN_W, MIN_H)
     qtbot.wait(50)
     hint = loaded.minimumSizeHint()
-    assert hint.width() <= MIN_W and hint.height() <= MIN_H
+    sizes = {k: (p.minimumSizeHint().width(), p.minimumSizeHint().height()) for k, p in loaded.pages.items()}
+    assert hint.width() <= MIN_W and hint.height() <= MIN_H, sizes
     for key, page in loaded.pages.items():
         loaded.go(key)
         qtbot.wait(10)
         assert page.width() <= loaded.width()
         assert page.geometry().bottom() <= loaded.centralWidget().height()
+
+
+def test_layout_fits_with_large_font(qtbot, loaded):
+    """Larger system fonts (e.g. Windows Segoe UI / high DPI) must not force a bigger window."""
+    from PySide6.QtGui import QFont
+
+    app = QApplication.instance()
+    old = app.font()
+    big = QFont(old)
+    big.setPointSizeF(old.pointSizeF() * 1.5)
+    app.setFont(big)
+    try:
+        for p in loaded.pages.values():
+            p.setFont(big)
+        qtbot.wait(20)
+        hint = loaded.minimumSizeHint()
+        assert hint.width() <= MIN_W and hint.height() <= MIN_H
+    finally:
+        app.setFont(old)
 
 
 def test_ui_responsive_during_large_import(qtbot, win, tmp_path):
