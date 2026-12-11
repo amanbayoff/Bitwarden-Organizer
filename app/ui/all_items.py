@@ -1,0 +1,298 @@
+"""All Items page: searchable, sortable, filterable item table with details."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.core.review_manager import ChangeAction, ReviewError
+from app.models.vault import VaultItem
+from app.services.app_state import AppState
+from app.ui import dialogs, icons, theme
+from app.ui.base import BasePage
+from app.ui.widgets import (
+    Card,
+    FilterProxy,
+    RowsModel,
+    button,
+    confidence_color,
+    make_table,
+    selected_source_rows,
+    status_color,
+)
+
+ALL = "All"
+COLUMNS = [
+    ("name", "Name"),
+    ("username", "Username"),
+    ("website", "Website"),
+    ("type", "Type"),
+    ("folder", "Folder"),
+    ("category", "Category"),
+    ("status", "Status"),
+]
+
+
+class AllItemsPage(BasePage):
+    title = "All Items"
+    subtitle = "Search, filter and inspect every item. Passwords are never displayed."
+
+    def __init__(self, state: AppState, parent: QWidget | None = None) -> None:
+        super().__init__(state, parent)
+        bar = QHBoxLayout()
+        bar.setSpacing(10)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search name, username, website, folder…")
+        self.search.addAction(
+            icons.icon("search", theme.TEXT_2, 16), QLineEdit.ActionPosition.LeadingPosition
+        )
+        self.search.setClearButtonEnabled(True)
+        bar.addWidget(self.search, 2)
+        self.f_type = QComboBox()
+        self.f_folder = QComboBox()
+        self.f_cat = QComboBox()
+        self.f_status = QComboBox()
+        for label, combo in (
+            ("Type", self.f_type),
+            ("Folder", self.f_folder),
+            ("Category", self.f_cat),
+            ("Status", self.f_status),
+        ):
+            combo.setAccessibleName(f"{label} filter")
+            combo.setMinimumWidth(130)
+            combo.setToolTip(f"Filter by {label.lower()}")
+            bar.addWidget(combo, 1)
+        self.count = QLabel()
+        self.count.setObjectName("Muted")
+        bar.addWidget(self.count)
+        self.body.addLayout(bar)
+
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.setChildrenCollapsible(False)
+        self.model = RowsModel(COLUMNS)
+        self.proxy = FilterProxy()
+        self.proxy.setSourceModel(self.model)
+        self.table = make_table(self.model, self.proxy, 0)
+        self.table.setEditTriggers(self.table.EditTrigger.NoEditTriggers)
+        self.table.setMinimumWidth(480)
+        split.addWidget(self.table)
+
+        self.details = Card()
+        self.details.setMinimumWidth(270)
+        self.details.setMaximumWidth(380)
+        self.d_title = QLabel("Select an item")
+        self.d_title.setObjectName("SectionTitle")
+        self.d_title.setWordWrap(True)
+        self.details.lay.addWidget(self.d_title)
+        self.form = QFormLayout()
+        self.form.setVerticalSpacing(8)
+        self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.details.lay.addLayout(self.form)
+        self.details.lay.addStretch(1)
+        acts = QVBoxLayout()
+        acts.setSpacing(8)
+        self.b_rename = button("Propose Rename…", "pencil", on_click=self.propose_rename)
+        self.b_move = button("Move to Folder…", "folder", on_click=self.propose_move)
+        self.b_cat = button("Change Category…", "tag", on_click=self.propose_category)
+        for b in (self.b_rename, self.b_move, self.b_cat):
+            acts.addWidget(b)
+        note = QLabel("Proposals go to Review Changes and are applied only after approval.")
+        note.setObjectName("Muted")
+        note.setWordWrap(True)
+        acts.addWidget(note)
+        self.details.lay.addLayout(acts)
+        split.addWidget(self.details)
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 1)
+        self.body.addWidget(split, 1)
+
+        self.search.textChanged.connect(self._apply_filters)
+        for combo in (self.f_type, self.f_folder, self.f_cat, self.f_status):
+            combo.currentTextChanged.connect(self._apply_filters)
+        self.table.selectionModel().selectionChanged.connect(self._show_details)
+        self._set_actions_enabled(False)
+
+    # ------------------------------------------------------------------
+    def refresh(self) -> None:
+        st = self.state
+        vault = st.vault
+        if vault is None:
+            return
+        rows = []
+        for it in vault.items:
+            cat = st.category_of(it)
+            status = st.item_status(it)
+            rows.append(
+                {
+                    "_key": it.key,
+                    "name": it.name or "(unnamed)",
+                    "username": it.username,
+                    "website": it.website,
+                    "type": it.type.label,
+                    "folder": st.folder_display(it),
+                    "category": "Uncategorized" if cat.is_uncategorized else cat.category,
+                    "status": status,
+                    "_color:status": status_color(status),
+                    "_color:type": theme.TYPE_COLORS.get(it.type.label),
+                    "_color:category": confidence_color(cat.confidence),
+                    "_tip:category": f"{cat.reason} ({cat.confidence:.0%})",
+                }
+            )
+        self.model.set_rows(rows)
+        self._fill_combo(self.f_type, "All types", sorted({r["type"] for r in rows}))
+        self._fill_combo(self.f_folder, "All folders", sorted({r["folder"] for r in rows}, key=str.lower))
+        self._fill_combo(self.f_cat, "All categories", sorted({r["category"] for r in rows}))
+        self._fill_combo(self.f_status, "All statuses", sorted({r["status"] for r in rows}))
+        self._apply_filters()
+        self._show_details()
+
+    def on_review_changed(self) -> None:
+        """Update status/category cells in place so the selection is preserved."""
+        v = self.state.vault
+        if v is None or not self.model.rows:
+            return
+        for r in self.model.rows:
+            it = v.item_by_key(r["_key"])
+            if it is None:
+                continue
+            cat = self.state.category_of(it)
+            status = self.state.item_status(it)
+            r.update(
+                {
+                    "category": "Uncategorized" if cat.is_uncategorized else cat.category,
+                    "status": status,
+                    "_color:status": status_color(status),
+                    "_color:category": confidence_color(cat.confidence),
+                    "_tip:category": f"{cat.reason} ({cat.confidence:.0%})",
+                }
+            )
+        self.model.dataChanged.emit(
+            self.model.index(0, 0), self.model.index(len(self.model.rows) - 1, len(COLUMNS) - 1)
+        )
+        self._show_details()
+
+    def _fill_combo(self, combo: QComboBox, all_label: str, values: list[str]) -> None:
+        current = combo.currentText()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(all_label, ALL)
+        for v in values:
+            combo.addItem(v, v)
+        i = combo.findText(current)
+        combo.setCurrentIndex(i if i >= 0 else 0)
+        combo.blockSignals(False)
+
+    def _apply_filters(self) -> None:
+        self.proxy.set_text(self.search.text())
+        for key, combo in (
+            ("type", self.f_type),
+            ("folder", self.f_folder),
+            ("category", self.f_cat),
+            ("status", self.f_status),
+        ):
+            val = combo.currentData()
+            self.proxy.set_filter(key, None if val in (None, ALL) else val)
+        self.count.setText(f"{self.proxy.rowCount()} of {self.model.rowCount()} items")
+
+    def set_category_filter(self, category: str) -> None:
+        i = self.f_cat.findText(category)
+        self.f_cat.setCurrentIndex(max(0, i))
+
+    def _current(self) -> VaultItem | None:
+        rows = selected_source_rows(self.table)
+        if not rows or self.state.vault is None:
+            return None
+        return self.state.vault.item_by_key(self.model.rows[rows[0]]["_key"])
+
+    def _set_actions_enabled(self, on: bool) -> None:
+        for b in (self.b_rename, self.b_move, self.b_cat):
+            b.setEnabled(on)
+
+    def _show_details(self, *_args) -> None:
+        while self.form.rowCount():
+            self.form.removeRow(0)
+        it = self._current()
+        self._set_actions_enabled(it is not None)
+        if it is None:
+            self.d_title.setText("Select an item")
+            return
+        cat = self.state.category_of(it)
+        self.d_title.setText(it.name or "(unnamed)")
+
+        def add(label: str, value: str) -> None:
+            v = QLabel(value or "—")
+            v.setWordWrap(True)
+            v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            lab = QLabel(label)
+            lab.setObjectName("Muted")
+            self.form.addRow(lab, v)
+
+        add("Type", it.type.label)
+        add("Username", it.username)
+        add("Websites", "\n".join(it.uris[:6]) + ("\n…" if len(it.uris) > 6 else ""))
+        add("Folder", self.state.folder_display(it))
+        add("Category", f"{cat.category} ({cat.confidence:.0%})\n{cat.reason}")
+        add("Password", "•••••••• (hidden)" if it.has_password else "None")
+        add("TOTP", "Configured (hidden)" if it.has_totp else "None")
+        add("Notes", "Present (hidden)" if it.has_notes else "None")
+        add(
+            "Custom fields",
+            ", ".join(n or "(unnamed)" for n in it.custom_field_names) if it.custom_field_names else "None",
+        )
+        add("Passkeys", str(len(it.fido2_credentials)) if it.fido2_credentials else "None")
+        add("Attachments", str(it.attachment_count) if it.attachment_count else "None")
+        add("Revised", it.revision_date[:10])
+        add("Status", self.state.item_status(it))
+
+    # ------------------------------------------------------------ proposals
+    def propose_rename(self) -> None:
+        it = self._current()
+        if not it:
+            return
+        new = dialogs.ask_text(self, "Propose rename", "New name:", it.name)
+        if new:
+            self._propose(it, ChangeAction.RENAME, it.name, new)
+
+    def propose_move(self) -> None:
+        it = self._current()
+        if not it or not self.state.vault:
+            return
+        if self.state.vault.is_organization_export:
+            dialogs.info(self, "Not available", "Organization exports use collections, not folders.")
+            return
+        new = dialogs.ask_choice(
+            self,
+            "Move to folder",
+            "Folder (choose or type a new one):",
+            self.state.vault.folder_names,
+            it.folder_name,
+        )
+        if new:
+            self._propose(it, ChangeAction.MOVE_FOLDER, it.folder_name, new)
+
+    def propose_category(self) -> None:
+        it = self._current()
+        if not it:
+            return
+        cur = self.state.category_of(it).category
+        names = self.state.categorizer().names
+        new = dialogs.ask_choice(self, "Change category", "Category:", names, cur, False)
+        if new:
+            self._propose(it, ChangeAction.CHANGE_CATEGORY, it.folder_name or "No Folder", new)
+
+    def _propose(self, it: VaultItem, action: ChangeAction, orig: str, new: str) -> None:
+        try:
+            self.state.propose(it, action, orig, new, "Manual")
+        except ReviewError as exc:
+            dialogs.info(self, "Nothing to propose", str(exc))
+            return
+        self.state.add_activity("Change proposed", f"{action.value}: {it.name}", "info")
