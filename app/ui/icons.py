@@ -22,6 +22,9 @@ _PATHS: dict[str, str] = {
     "tag": '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
     "copy": '<rect x="8" y="8" width="13" height="13" rx="2"/>'
     '<path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    "merge": '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/>'
+    '<circle cx="18" cy="12" r="2.5"/>'
+    '<path d="M6 7.5v9M8.2 6.2C11 8 13 10 15.6 11.3M8.2 17.8C11 16 13 14 15.6 12.7"/>',
     "key": '<circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3M16 7l3 3M18 5l2 2"/>',
     "pencil": '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="M14 6l3 3"/>'
     '<path d="M13 21h8"/>',

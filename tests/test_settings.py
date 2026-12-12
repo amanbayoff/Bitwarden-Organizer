@@ -48,11 +48,11 @@ def test_config_dir_override(monkeypatch, tmp_path):
 
 def test_dashboard_stats(vault, analysis):
     s = compute_stats(vault, analysis)
-    assert (s.total, s.logins, s.notes, s.cards, s.identities) == (31, 26, 1, 1, 1)
+    assert (s.total, s.logins, s.notes, s.cards, s.identities) == (33, 28, 1, 1, 1)
     assert s.other_types == 2
-    assert s.passkeys == 3 and s.passkey_items == 3
+    assert s.passkeys == 4 and s.passkey_items == 4
     assert s.duplicate_groups == len(analysis.duplicates)
     assert s.uncategorized == analysis.uncategorized_count()
-    assert round(s.pct(s.logins), 1) == 83.9
+    assert round(s.pct(s.logins), 1) == 84.8
     empty = compute_stats(None, None)
     assert empty.total == 0 and empty.pct(1) == 0.0

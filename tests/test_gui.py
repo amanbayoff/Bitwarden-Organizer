@@ -74,9 +74,9 @@ def test_empty_state_before_import(win):
 def test_dashboard_stats_match_data(loaded):
     dash = loaded.pages["dashboard"]
     s = loaded.state.stats()
-    assert dash.cards["total"].value.text() == str(s.total) == "31"
-    assert dash.cards["logins"].value.text() == "26"
-    assert dash.cards["passkeys"].value.text() == "3"
+    assert dash.cards["total"].value.text() == str(s.total) == "33"
+    assert dash.cards["logins"].value.text() == "28"
+    assert dash.cards["passkeys"].value.text() == "4"
     assert dash.cards["uncategorized"].value.text() == str(s.uncategorized)
     titles = [a.title for a in loaded.state.activities]
     assert titles[0] == "Import completed"
@@ -94,7 +94,7 @@ def test_quick_actions_navigate(qtbot, loaded):
 def test_all_items_search_and_filters(loaded):
     loaded.go("all_items")
     page = loaded.pages["all_items"]
-    assert page.model.rowCount() == 31
+    assert page.model.rowCount() == 33
     page.search.setText("netflix")
     assert page.proxy.rowCount() == 2
     page.search.setText("")
@@ -108,7 +108,7 @@ def test_all_items_search_and_filters(loaded):
     assert page.proxy.rowCount() == 3
     page.set_category_filter("All categories")
     page.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
-    assert page.proxy.rowCount() == 31
+    assert page.proxy.rowCount() == 33
 
 
 def test_no_secrets_rendered_anywhere(loaded, raw_vault):
@@ -288,7 +288,7 @@ def test_custom_category_dialog(loaded, qtbot, monkeypatch):
 def test_passkeys_page(loaded):
     loaded.go("passkeys")
     page = loaded.pages["passkeys"]
-    assert page.model.rowCount() == 3
+    assert page.model.rowCount() == 4
     assert page.unknown_model.rowCount() == 2
     assert page.c_incomplete.value.text() == "1"
 
@@ -423,3 +423,144 @@ def test_main_version(tmp_path, capsys):
 
     assert __version__ in out.read_text()
     assert __version__ in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# Real button clicks. Regression for v1.0.0: button() forwarded clicked(bool)
+# as the first argument, so handlers like mark_checked(confirmed=None) received
+# False and silently did nothing (delete, approve deletions, edit, restore, reset).
+# ---------------------------------------------------------------------------
+def click(qtbot, button):
+    assert button.isEnabled(), button.text()
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+
+
+def select_keys(page, keys):
+    from PySide6.QtCore import QItemSelectionModel
+
+    sel = page.table.selectionModel()
+    sel.clearSelection()
+    for r in range(page.proxy.rowCount()):
+        idx = page.proxy.index(r, 0)
+        if page.model.rows[page.proxy.mapToSource(idx).row()]["_key"] in keys:
+            sel.select(idx, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+
+
+def test_click_duplicates_delete_button(qtbot, loaded, no_modal_dialogs):
+    loaded.go("duplicates")
+    page = loaded.pages["duplicates"]
+    g = loaded.state.analysis.duplicates[0]
+    page.set_checked({g.item_keys[1]})
+    click(qtbot, page.b_mark)
+    assert no_modal_dialogs["confirm"], "confirmation must be asked"
+    ch = loaded.state.review.find(g.item_keys[1], ChangeAction.DELETE)
+    assert ch is not None and ch.status is ChangeStatus.PENDING
+
+
+def test_click_duplicates_delete_cancelled(qtbot, loaded, monkeypatch):
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: False)
+    loaded.go("duplicates")
+    page = loaded.pages["duplicates"]
+    page.set_checked({loaded.state.analysis.duplicates[0].item_keys[1]})
+    click(qtbot, page.b_mark)
+    assert loaded.state.review.changes == []
+
+
+def test_click_review_buttons(qtbot, loaded, monkeypatch, no_modal_dialogs):
+    v = loaded.state.vault
+    a, b = v.items[0], v.items[1]
+    loaded.state.propose(a, ChangeAction.DELETE, a.name, "Delete item", "test")
+    loaded.state.propose(b, ChangeAction.RENAME, b.name, "Renamed B", "test")
+    loaded.go("review")
+    page = loaded.pages["review"]
+    click(qtbot, page.b_select_all)
+    click(qtbot, page.b_approve)  # includes a deletion -> confirmation, then approved
+    assert "Approve deletions" in no_modal_dialogs["confirm"]
+    assert len(loaded.state.review.approved()) == 2
+    click(qtbot, page.b_undo)
+    assert loaded.state.review.approved() == []
+    page.model.set_all_checked(False)
+    rename_row = next(i for i, r in enumerate(page.model.rows) if r["_key"] == b.key)
+    page.table.selectRow(page.proxy.mapFromSource(page.model.index(rename_row, 0)).row())
+    monkeypatch.setattr(dialogs, "ask_text", lambda *args, **kw: "Edited B")
+    click(qtbot, page.b_edit)
+    assert loaded.state.review.find(b.key, ChangeAction.RENAME).proposed == "Edited B"
+    click(qtbot, page.b_reject)
+    assert loaded.state.review.find(b.key, ChangeAction.RENAME).status is ChangeStatus.REJECTED
+    click(qtbot, page.b_remove)
+    assert loaded.state.review.find(b.key, ChangeAction.RENAME) is None
+
+
+def test_click_settings_restore_and_reset(qtbot, loaded):
+    from app.core.categorizer import Category, default_categories
+
+    s = loaded.state.settings
+    s.set_categories([*s.category_objects(), Category("Synthetic custom")])
+    loaded.state.update_settings(s)
+    loaded.go("settings")
+    page = loaded.pages["settings"]
+    restore = next(
+        b for b in page.findChildren(type(page.b_save)) if b.text() == "Restore Default Categories"
+    )
+    click(qtbot, restore)
+    assert [c.name for c in loaded.state.settings.category_objects()] == [
+        c.name for c in default_categories()
+    ]
+    loaded.state.settings.confidence_threshold = 0.5
+    reset = next(b for b in page.findChildren(type(page.b_save)) if b.text() == "Reset to Defaults")
+    click(qtbot, reset)
+    assert loaded.state.settings.confidence_threshold == 0.7
+
+
+def test_click_merge_from_passkeys_page_and_export(qtbot, loaded, tmp_path):
+    loaded.go("passkeys")
+    page = loaded.pages["passkeys"]
+    assert page.merge_model.rowCount() == 1
+    row = page.merge_model.rows[0]
+    assert (row["source"], row["target"]) == ("yandex.ru", "Yandex")
+    click(qtbot, page.b_merge)
+    ch = loaded.state.review.find(row["_key"], ChangeAction.MERGE)
+    assert ch is not None and ch.target_key == row["_target"] and ch.status is ChangeStatus.PENDING
+    assert page.merge_model.rows[0]["state"] == "Pending"
+    loaded.go("review")
+    review = loaded.pages["review"]
+    click(qtbot, review.b_select_all)
+    click(qtbot, review.b_approve)
+    assert ch.status is ChangeStatus.APPROVED
+    out = tmp_path / "merged.json"
+    with qtbot.waitSignal(loaded.state.review_changed, timeout=100, raising=False):
+        pass
+    loaded.start_export(str(out))
+    qtbot.waitUntil(lambda: not loaded.busy, timeout=60000)
+    res = loaded.state.last_export
+    assert res.merged == 1 and res.item_count_after == res.item_count_before - 1
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    target = next(i for i in doc["items"] if i["id"] == row["_target"])
+    assert target["login"]["fido2Credentials"][0]["rpId"] == "yandex.ru"
+    assert all(i["id"] != row["_key"] for i in doc["items"])
+
+
+def test_click_merge_in_all_items(qtbot, loaded, no_modal_dialogs):
+    v = loaded.state.vault
+    pw = next(i for i in v.items if i.name == "Yandex")
+    pk = next(i for i in v.items if i.name == "yandex.ru")
+    loaded.go("all_items")
+    page = loaded.pages["all_items"]
+    select_keys(page, {pw.key})
+    assert not page.b_merge.isEnabled()  # needs exactly two items
+    select_keys(page, {pw.key, pk.key})
+    click(qtbot, page.b_merge)
+    ch = loaded.state.review.find(pk.key, ChangeAction.MERGE)
+    assert ch is not None and ch.target_key == pw.key
+
+
+def test_merge_refused_with_reason_in_all_items(qtbot, loaded, no_modal_dialogs):
+    v = loaded.state.vault
+    a = next(i for i in v.items if i.name == "Yandex")
+    b = next(i for i in v.items if i.name == "GitHub")
+    loaded.go("all_items")
+    page = loaded.pages["all_items"]
+    select_keys(page, {a.key, b.key})
+    click(qtbot, page.b_merge)
+    assert no_modal_dialogs["info"] and no_modal_dialogs["info"][-1][0] == "Cannot merge"
+    assert loaded.state.review.changes == []

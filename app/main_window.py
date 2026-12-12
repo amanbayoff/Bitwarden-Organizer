@@ -328,7 +328,7 @@ class MainWindow(QMainWindow):
                 tr("Export completed"),
                 tr(
                     "Saved {name}\n\nRenamed: {renamed}\nMoved: {moved}\n"
-                    "Categorised: {categorized}\nDeleted: {deleted}\n"
+                    "Categorised: {categorized}\nDeleted: {deleted}\nMerged: {merged}\n"
                     "Folders created: {folders}"
                 ).format(
                     name=Path(result.output_path or "").name,
@@ -336,6 +336,7 @@ class MainWindow(QMainWindow):
                     moved=result.moved,
                     categorized=result.categorized,
                     deleted=result.deleted,
+                    merged=result.merged,
                     folders=len(result.folders_created),
                 )
                 + extra

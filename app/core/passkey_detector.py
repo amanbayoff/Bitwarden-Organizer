@@ -39,7 +39,9 @@ LIMITATION_NOTE = (
     "into Bitwarden if its private key (keyValue) is present. Records without "
     "a key value, or created by other managers, cannot be restored from this "
     "file. Some websites may also require you to register a new passkey after "
-    "migration. Bitwarden Organizer never modifies or deletes passkeys."
+    "migration. Bitwarden Organizer never modifies passkey data: a passkey is only moved to "
+    "another item when you approve a merge, and deleting an item that contains a passkey "
+    "always shows a warning."
 )
 
 _PASSKEY_NAME_RE = re.compile(r"\b(passkey|pass key|webauthn|fido2?|security key)\b", re.I)

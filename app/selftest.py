@@ -95,6 +95,24 @@ def run_self_test(report_path: str | None) -> int:
         new = json.loads(out.read_text(encoding="utf-8"))
         orig["items"][item.index]["name"] = sug.suggested
         check("only_approved_change_applied", orig == new)
+        check("merge_suggested", len(analysis.merges) > 0)
+        if analysis.merges:
+            m = analysis.merges[0]
+            state.review.clear()
+            mc = state.propose_merge(
+                vault.item_by_key(m.source_key), vault.item_by_key(m.target_key), "self-test"
+            )
+            state.review.approve([mc.change_id])
+            out2 = tmp / "export_merge.json"
+            res2 = state.export_job(str(out2))
+            merged_doc = json.loads(out2.read_text(encoding="utf-8"))
+            tgt = next((i for i in merged_doc["items"] if i.get("id") == m.target_key), {})
+            check(
+                "merge_applied",
+                res2.merged == 1
+                and len(merged_doc["items"]) == len(vault.items) - 1
+                and bool(tgt.get("login", {}).get("fido2Credentials")),
+            )
         check("source_unchanged", _sha(src) == before)
         win.close()
         app.processEvents()

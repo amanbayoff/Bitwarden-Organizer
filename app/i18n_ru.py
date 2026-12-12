@@ -86,8 +86,8 @@ RU: dict[str, str] = {
         "Точные, вероятные и похожие записи сравниваются по сайту, имени пользователя и "
         "названию. Пароли никогда не сравниваются и не показываются."
     ),
-    "Passkeys are listed separately from ordinary logins. They are never modified.": (
-        "Ключи доступа показаны отдельно от обычных логинов. Они никогда не изменяются."
+    "Passkeys are listed separately from ordinary logins. Their data is never changed.": (
+        "Ключи доступа показаны отдельно от обычных логинов. Их данные никогда не изменяются."
     ),
     "Standardised names generated from brands and websites. Double-click a suggestion to "
     "edit it. Nothing is renamed without approval.": (
@@ -320,13 +320,17 @@ RU: dict[str, str] = {
     "A passkey can only be restored by re-importing into Bitwarden if its private key "
     "(keyValue) is present. Records without a key value, or created by other managers, "
     "cannot be restored from this file. Some websites may also require you to register a "
-    "new passkey after migration. Bitwarden Organizer never modifies or deletes passkeys.": (
+    "new passkey after migration. Bitwarden Organizer never modifies passkey data: a passkey "
+    "is only moved to another item when you approve a merge, and deleting an item that "
+    "contains a passkey always shows a warning.": (
         "Bitwarden включает ключи доступа в незашифрованный JSON-экспорт в поле "
         "login.fido2Credentials. Ключ можно восстановить повторным импортом в Bitwarden "
         "только при наличии закрытого ключа (keyValue). Записи без значения ключа или "
         "созданные другими менеджерами паролей нельзя восстановить из этого файла. Некоторые "
         "сайты могут также потребовать зарегистрировать новый ключ доступа после переноса. "
-        "Bitwarden Organizer никогда не изменяет и не удаляет ключи доступа."
+        "Bitwarden Organizer никогда не изменяет данные ключей доступа: ключ переносится в "
+        "другую запись только после одобренного объединения, а при удалении записи с ключом "
+        "всегда показывается предупреждение."
     ),
     "Malformed fido2Credentials entry (not an object)": ("Повреждённая запись fido2Credentials (не объект)"),
     "fido2Credentials entry without credentialId, keyValue or rpId": (
@@ -500,9 +504,10 @@ RU: dict[str, str] = {
     "Items: {n}, changes applied: {a}": "Записей: {n}, применено изменений: {a}",
     "Summary report: {name}": "Отчёт: {name}",
     "Saved {name}\n\nRenamed: {renamed}\nMoved: {moved}\nCategorised: {categorized}\n"
-    "Deleted: {deleted}\nFolders created: {folders}": (
+    "Deleted: {deleted}\nMerged: {merged}\nFolders created: {folders}": (
         "Сохранено: {name}\n\nПереименовано: {renamed}\nПеремещено: {moved}\n"
-        "Распределено по категориям: {categorized}\nУдалено: {deleted}\nСоздано папок: {folders}"
+        "Распределено по категориям: {categorized}\nУдалено: {deleted}\nОбъединено: {merged}\n"
+        "Создано папок: {folders}"
     ),
     "The original file was not modified. Store the export securely and delete it after "
     "importing into Bitwarden.": (
@@ -593,4 +598,74 @@ RU: dict[str, str] = {
         "Пароли, секреты TOTP, заметки, дополнительные поля и ключи доступа сохранены без "
         "изменений и не включены в этот отчёт."
     ),
+    # ------------------------------------------------------------ merge (v1.1)
+    "Merge": "Объединение",
+    "Merge…": "Объединить…",
+    "Merge detector": "Поиск объединений",
+    "Merge proposed": "Предложено объединение",
+    "Merge proposals added: {n}": "Добавлено предложений объединения: {n}",
+    "Merged (passkey moved)": "Объединено (ключ доступа перенесён)",
+    "Cannot merge": "Объединение невозможно",
+    "Passkeys to merge": "Можно объединить",
+    "Passkey item": "Запись с ключом доступа",
+    "Password item": "Запись с паролем",
+    "Propose Merge for Checked": "Объединить отмеченные",
+    "Finding passkeys to merge": "Поиск ключей для объединения",
+    "Categorizing": "Распределение по категориям",
+    "Scanning duplicates": "Поиск дубликатов",
+    "Detecting passkeys": "Поиск ключей доступа",
+    "Suggesting names": "Подбор названий",
+    "A password and a passkey of the same account are stored as separate items. Merging moves "
+    "the passkey unchanged into the password item; the empty passkey item is removed from the "
+    "export. Applied only after approval.": (
+        "Пароль и ключ доступа одного аккаунта хранятся отдельными записями. Объединение "
+        "переносит ключ доступа без изменений в запись с паролем, а пустая запись с ключом "
+        "исключается из экспорта. Применяется только после одобрения."
+    ),
+    "Select two items of one account: a password item and a passkey item": (
+        "Выберите две записи одного аккаунта: с паролем и с ключом доступа"
+    ),
+    "Select exactly two items: the password item and the passkey item of one account.": (
+        "Выберите ровно две записи: запись с паролем и запись с ключом доступа одного аккаунта."
+    ),
+    "The passkey from '{src}' will be moved unchanged into '{dst}', and '{src}' will be removed "
+    "from the exported file. This happens only after you approve the proposal in Review "
+    "Changes. Continue?": (
+        "Ключ доступа из «{src}» будет без изменений перенесён в «{dst}», а «{src}» будет "
+        "исключена из экспортируемого файла. Это произойдёт только после одобрения в "
+        "«Проверке изменений». Продолжить?"
+    ),
+    "Same website {dom}, one username is empty": "Тот же сайт {dom}, у одной записи нет пользователя",
+    "An item cannot be merged with itself.": "Запись нельзя объединить саму с собой.",
+    "Only login items can be merged.": "Объединять можно только логины.",
+    "The items belong to different owners (personal / organization).": (
+        "Записи принадлежат разным владельцам (личное хранилище / организация)."
+    ),
+    "The item to merge has no passkey.": "В объединяемой записи нет ключа доступа.",
+    "The passkey record is malformed.": "Запись ключа доступа повреждена.",
+    "The item contains more than one passkey.": "Запись содержит больше одного ключа доступа.",
+    "The target item already has a passkey (Bitwarden stores one per login).": (
+        "В целевой записи уже есть ключ доступа (Bitwarden хранит один ключ на логин)."
+    ),
+    "The passkey item also contains {what}; merging would lose it.": (
+        "Запись с ключом доступа содержит также: {what}; при объединении это потеряется."
+    ),
+    "password": "пароль",
+    "notes": "заметки",
+    "custom fields": "доп. поля",
+    "attachments": "вложения",
+    "Different usernames: these are different accounts.": (
+        "Разные имена пользователей: это разные аккаунты."
+    ),
+    "The items have no website in common.": "У записей нет общего сайта.",
+    "merge target not found": "запись для объединения не найдена",
+    "the merge target is marked for deletion": "запись для объединения помечена к удалению",
+    "the merge target already received a passkey": "запись для объединения уже получила ключ доступа",
+    "Delete and merge proposals cannot be edited; reject or remove them instead.": (
+        "Предложения удаления и объединения нельзя изменить; отклоните или уберите их."
+    ),
+    "'{action}' changes cannot be edited.": "Изменения типа «{action}» нельзя редактировать.",
+    "A merge needs a different target item.": "Для объединения нужна другая запись.",
+    "The proposed value is identical to the original value.": "Новое значение совпадает с исходным.",
+    "Unknown change #{id}": "Неизвестное изменение №{id}",
 }

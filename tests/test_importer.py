@@ -9,10 +9,10 @@ from tests.conftest import FIXTURES, make_large_raw
 
 
 def test_load_synthetic_vault(vault):
-    assert len(vault.items) == 31
+    assert len(vault.items) == 33
     assert {f.name for f in vault.folders} == {"Social", "Work", "Banking"}
     counts = vault.count_by_type()
-    assert counts[ItemType.LOGIN] == 26
+    assert counts[ItemType.LOGIN] == 28
     assert counts[ItemType.SECURE_NOTE] == 1
     assert counts[ItemType.CARD] == 1
     assert counts[ItemType.IDENTITY] == 1
@@ -116,7 +116,7 @@ def test_non_utf8(tmp_path):
 def test_utf8_bom(tmp_path, raw_vault):
     p = tmp_path / "bom.json"
     p.write_bytes(b"\xef\xbb\xbf" + json.dumps(raw_vault).encode())
-    assert len(load_file(p).items) == 31
+    assert len(load_file(p).items) == 33
 
 
 def test_missing_optional_fields():

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QItemSelectionModel, Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QWidget
 
 from app.core.review_manager import (
@@ -31,6 +31,7 @@ ACTION_COLORS = {
     ChangeAction.MOVE_FOLDER: theme.TEAL,
     ChangeAction.CHANGE_CATEGORY: theme.PURPLE,
     ChangeAction.DELETE: theme.ERROR,
+    ChangeAction.MERGE: theme.ACCENT,
 }
 
 
@@ -124,6 +125,7 @@ class ReviewPage(BasePage):
     # ------------------------------------------------------------------
     def refresh(self) -> None:
         checked = {r["_id"] for r in self.model.checked_rows()}
+        selected = {self.model.rows[i]["_id"] for i in selected_source_rows(self.table)}
         rows = []
         for c in self.state.review.changes:
             is_cat = c.action is ChangeAction.CHANGE_CATEGORY
@@ -152,6 +154,20 @@ class ReviewPage(BasePage):
         self.c_rejected.set_value(len(r.by_status(ChangeStatus.REJECTED)))
         self.empty_hint.setVisible(not rows)
         self._filter()
+        self._reselect(selected)
+
+    def _reselect(self, ids: set[int]) -> None:
+        """Keep the row selection across refreshes (e.g. after Edit or Approve)."""
+        if not ids:
+            return
+        sel = self.table.selectionModel()
+        flags = QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows
+        for i, r in enumerate(self.model.rows):
+            if r["_id"] in ids:
+                idx = self.proxy.mapFromSource(self.model.index(i, 0))
+                if idx.isValid():
+                    sel.select(idx, flags)
+        self._update_buttons()
 
     def _filter(self) -> None:
         self.proxy.set_filter("status", self.f_status.currentData() or None)
@@ -237,7 +253,7 @@ class ReviewPage(BasePage):
             dialogs.info(
                 self,
                 tr("Not editable"),
-                tr("Delete proposals cannot be edited; reject or remove them instead."),
+                tr("Delete and merge proposals cannot be edited; reject or remove them instead."),
             )
             return False
         if new_value is None:

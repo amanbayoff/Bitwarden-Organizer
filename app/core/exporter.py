@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.importer import parse_document
+from app.core.merger import apply_merge, merge_blockers
 from app.core.review_manager import ChangeAction, ChangeStatus, ProposedChange
 from app.i18n import tr
 from app.models.vault import Vault
@@ -46,6 +47,7 @@ class ExportResult:
     moved: int = 0
     categorized: int = 0
     deleted: int = 0
+    merged: int = 0
     folders_created: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     output_path: str | None = None
@@ -55,7 +57,7 @@ class ExportResult:
 
     @property
     def applied(self) -> int:
-        return self.renamed + self.moved + self.categorized + self.deleted
+        return self.renamed + self.moved + self.categorized + self.deleted + self.merged
 
 
 def build_export(
@@ -92,6 +94,13 @@ def build_export(
 
     explicit_moves = {c.item_key for c in approved if c.action is ChangeAction.MOVE_FOLDER}
     to_delete: set[int] = set()
+    deleted_by_user = {
+        key_to_index[c.item_key]
+        for c in approved
+        if c.action is ChangeAction.DELETE and c.item_key in key_to_index
+    }
+    merged_targets: set[str] = set()
+    merged_sources: set[int] = set()
 
     for c in sorted(approved, key=lambda c: c.change_id):
         idx = key_to_index.get(c.item_key)
@@ -122,19 +131,55 @@ def build_export(
                 )
                 continue
             if not has_folders:
-                result.skipped.append(f"#{c.change_id}: organization exports use collections, not folders")
+                result.skipped.append(
+                    f"#{c.change_id}: " + tr("organization exports use collections, not folders")
+                )
                 continue
             item["folderId"] = ensure_folder(options.category_folder_prefix + tr(c.proposed))
             result.categorized += 1
         elif c.action is ChangeAction.DELETE:
             to_delete.add(idx)
+        elif c.action is ChangeAction.MERGE:
+            reason = _merge_skip_reason(vault, c, key_to_index, deleted_by_user, merged_targets, items)
+            if reason:
+                result.skipped.append(f"#{c.change_id}: " + reason)
+                continue
+            target_idx = key_to_index[c.target_key]
+            apply_merge(item, items[target_idx])
+            merged_targets.add(c.target_key)
+            merged_sources.add(idx)
+            result.merged += 1
 
-    if to_delete:
-        doc["items"] = [it for i, it in enumerate(items) if i not in to_delete]
-        result.deleted = len(to_delete)
+    removed = to_delete | merged_sources
+    if removed:
+        doc["items"] = [it for i, it in enumerate(items) if i not in removed]
+        result.deleted = len(to_delete - merged_sources)
     result.item_count_after = len(doc["items"])
     validate_export(doc)
     return result
+
+
+def _merge_skip_reason(
+    vault: Vault,
+    c: ProposedChange,
+    key_to_index: dict[str, int],
+    deleted_by_user: set[int],
+    merged_targets: set[str],
+    items: list[Any],
+) -> str:
+    """Re-check a merge at export time; return why it must be skipped (or "")."""
+    src, tgt = vault.item_by_key(c.item_key), vault.item_by_key(c.target_key)
+    if src is None or tgt is None or c.target_key not in key_to_index:
+        return tr("merge target not found")
+    t_idx = key_to_index[c.target_key]
+    if t_idx >= len(items) or not isinstance(items[t_idx], dict):
+        return tr("merge target not found")
+    if t_idx in deleted_by_user:
+        return tr("the merge target is marked for deletion")
+    if c.target_key in merged_targets:
+        return tr("the merge target already received a passkey")
+    blockers = merge_blockers(src, tgt)
+    return "; ".join(blockers)
 
 
 def validate_export(doc: dict[str, Any]) -> None:
@@ -199,6 +244,7 @@ def summary_report(vault: Vault, changes: list[ProposedChange], result: ExportRe
         f"| {tr('Moved to folder')} | {result.moved} |",
         f"| {tr('Categorised (as folder)')} | {result.categorized} |",
         f"| {tr('Deleted')} | {result.deleted} |",
+        f"| {tr('Merged (passkey moved)')} | {result.merged} |",
         f"| {tr('Folders created')} | {len(result.folders_created)} |",
         f"| {tr('Pending (not applied)')} | {sum(c.status is ChangeStatus.PENDING for c in changes)} |",
         f"| {tr('Rejected (not applied)')} | {sum(c.status is ChangeStatus.REJECTED for c in changes)} |",

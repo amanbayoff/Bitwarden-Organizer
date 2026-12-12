@@ -7,8 +7,10 @@ from dataclasses import dataclass, field
 
 from app.core.categorizer import Categorizer, CategoryResult
 from app.core.duplicate_detector import DuplicateDetector, DuplicateGroup
+from app.core.merger import MergeSuggestion, suggest_merges
 from app.core.passkey_detector import PasskeyReport, detect_passkeys
 from app.core.renamer import RenameSuggestion, suggest_renames
+from app.i18n import tr
 from app.models.vault import ItemType, Vault
 
 
@@ -18,6 +20,7 @@ class AnalysisResult:
     duplicates: list[DuplicateGroup] = field(default_factory=list)
     passkeys: PasskeyReport = field(default_factory=PasskeyReport)
     renames: list[RenameSuggestion] = field(default_factory=list)
+    merges: list[MergeSuggestion] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
 
     def duplicate_keys(self) -> set[str]:
@@ -89,12 +92,13 @@ def analyze(
         res.timings[name] = round(time.perf_counter() - t0, 4)
         return out
 
-    res.categories = step("Categorizing", 40, lambda: categorizer.categorize_all(vault.items))
+    res.categories = step(tr("Categorizing"), 40, lambda: categorizer.categorize_all(vault.items))
     res.duplicates = step(
-        "Scanning duplicates", 60, lambda: DuplicateDetector(similarity_threshold).detect(vault.items)
+        tr("Scanning duplicates"), 60, lambda: DuplicateDetector(similarity_threshold).detect(vault.items)
     )
-    res.passkeys = step("Detecting passkeys", 80, lambda: detect_passkeys(vault.items))
-    res.renames = step("Suggesting names", 90, lambda: suggest_renames(vault.items))
+    res.passkeys = step(tr("Detecting passkeys"), 80, lambda: detect_passkeys(vault.items))
+    res.renames = step(tr("Suggesting names"), 90, lambda: suggest_renames(vault.items))
+    res.merges = step(tr("Finding passkeys to merge"), 95, lambda: suggest_merges(vault))
     if progress:
-        progress(100, "Done")
+        progress(100, tr("Done"))
     return res

@@ -928,6 +928,78 @@
       "collectionIds": null
     },
     {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2024-01-01T00:00:00.000Z",
+          "password": "synthetic-old-Yandex"
+        }
+      ],
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "811d75fb-5872-5915-b125-4ac3f40d336a",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Yandex",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://passport.yandex.ru/auth"
+          }
+        ],
+        "username": "alice@example.com",
+        "password": "synthetic-pw-4529",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2025-03-01T10:00:00.000Z",
+      "creationDate": "2024-02-01T10:00:00.000Z",
+      "deletedDate": null,
+      "id": "f01783b6-6d0e-5475-8ba6-63daf0b4f022",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "yandex.ru",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [
+          {
+            "credentialId": "synthetic-cred-yandex.ru",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "synthetic-key-yandex.ru",
+            "rpId": "yandex.ru",
+            "userHandle": "synthetic-handle-yandex.ru",
+            "userName": "alice@example.com",
+            "counter": "0",
+            "rpName": "Yandex",
+            "userDisplayName": "alice@example.com",
+            "discoverable": "true",
+            "creationDate": "2025-01-15T12:00:00.000Z"
+          }
+        ],
+        "uris": [],
+        "username": "",
+        "password": null,
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
       "id": "53455844-9c88-541e-bb80-6046ff681d11",
       "organizationId": null,
       "folderId": null,

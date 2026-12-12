@@ -310,7 +310,9 @@ def button(
         b.setToolTip(tooltip)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     if on_click:
-        b.clicked.connect(on_click)
+        # clicked(bool) must not be forwarded: handlers such as mark_checked(confirmed=None)
+        # would receive checked=False and silently do nothing.
+        b.clicked.connect(lambda _checked=False, f=on_click: f())
     return b
 
 

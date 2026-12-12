@@ -136,6 +136,9 @@ def build_vault() -> dict:
         login("Random thing", "", [], pw=False),
         login("YubiKey passkey backup", "alice@example.com", []),
         login("android app", "alice@example.com", ["androidapp://com.example.synthetic"]),
+        # One account stored twice: password item + separate passkey-only item (merge case)
+        login("Yandex", "alice@example.com", ["https://passport.yandex.ru/auth"]),
+        login("yandex.ru", "", [], pw=False, fido=[passkey("yandex.ru", "alice@example.com")]),
         {
             "id": uid("note-1"),
             "organizationId": None,

@@ -10,12 +10,15 @@ import itertools
 from dataclasses import dataclass, replace
 from enum import Enum
 
+from app.i18n import tr
+
 
 class ChangeAction(str, Enum):
     RENAME = "Rename"
     MOVE_FOLDER = "Move to Folder"
     CHANGE_CATEGORY = "Change Category"
     DELETE = "Delete"
+    MERGE = "Merge"
 
 
 class ChangeStatus(str, Enum):
@@ -37,6 +40,7 @@ class ProposedChange:
     proposed: str
     status: ChangeStatus = ChangeStatus.PENDING
     source: str = ""
+    target_key: str = ""  # MERGE: the item that receives the passkey
 
 
 class ReviewError(Exception):
@@ -61,7 +65,7 @@ class ReviewManager:
         try:
             return self._changes[change_id]
         except KeyError:
-            raise ReviewError(f"Unknown change #{change_id}") from None
+            raise ReviewError(tr("Unknown change #{id}").format(id=change_id)) from None
 
     def by_status(self, status: ChangeStatus) -> list[ProposedChange]:
         return [c for c in self._changes.values() if c.status is status]
@@ -94,12 +98,16 @@ class ReviewManager:
         original: str,
         proposed: str,
         source: str = "",
+        target_key: str = "",
     ) -> ProposedChange:
         """Add a proposal; replaces an existing one for the same item+action."""
-        if action is not ChangeAction.DELETE and proposed == original:
-            raise ReviewError("The proposed value is identical to the original value.")
+        if action is ChangeAction.MERGE:
+            if not target_key or target_key == item_key:
+                raise ReviewError(tr("A merge needs a different target item."))
+        elif action is not ChangeAction.DELETE and proposed == original:
+            raise ReviewError(tr("The proposed value is identical to the original value."))
         if action is ChangeAction.RENAME and not proposed.strip():
-            raise ReviewError("A name cannot be empty.")
+            raise ReviewError(tr("A name cannot be empty."))
         existing = self.find(item_key, action)
         entry: list[tuple[int, ProposedChange | None]] = []
         if existing is not None:
@@ -107,10 +115,19 @@ class ReviewManager:
             existing.proposed = proposed
             existing.status = ChangeStatus.PENDING
             existing.source = source or existing.source
+            existing.target_key = target_key or existing.target_key
             self._history.append(entry)
             return existing
         change = ProposedChange(
-            next(self._ids), item_key, item_name, action, original, proposed, ChangeStatus.PENDING, source
+            next(self._ids),
+            item_key,
+            item_name,
+            action,
+            original,
+            proposed,
+            ChangeStatus.PENDING,
+            source,
+            target_key,
         )
         self._changes[change.change_id] = change
         entry.append((change.change_id, None))
@@ -143,12 +160,12 @@ class ReviewManager:
     def edit(self, change_id: int, new_proposed: str) -> ProposedChange:
         c = self.get(change_id)
         if c.action not in EDITABLE_ACTIONS:
-            raise ReviewError(f"'{c.action.value}' changes cannot be edited.")
+            raise ReviewError(tr("'{action}' changes cannot be edited.").format(action=tr(c.action.value)))
         new_proposed = new_proposed.strip()
         if not new_proposed and c.action is ChangeAction.RENAME:
-            raise ReviewError("A name cannot be empty.")
+            raise ReviewError(tr("A name cannot be empty."))
         if new_proposed == c.original:
-            raise ReviewError("The proposed value is identical to the original value.")
+            raise ReviewError(tr("The proposed value is identical to the original value."))
         self._history.append([(change_id, replace(c))])
         c.proposed = new_proposed
         c.status = ChangeStatus.PENDING  # edited proposals need re-approval

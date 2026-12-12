@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.core.merger import merge_blockers, orient
 from app.core.review_manager import ChangeAction, ReviewError
 from app.i18n import tr
 from app.models.vault import VaultItem
@@ -104,7 +105,13 @@ class AllItemsPage(BasePage):
         self.b_rename = button(tr("Propose Rename…"), "pencil", on_click=self.propose_rename)
         self.b_move = button(tr("Move to Folder…"), "folder", on_click=self.propose_move)
         self.b_cat = button(tr("Change Category…"), "tag", on_click=self.propose_category)
-        for b in (self.b_rename, self.b_move, self.b_cat):
+        self.b_merge = button(
+            tr("Merge…"),
+            "merge",
+            tooltip=tr("Select two items of one account: a password item and a passkey item"),
+            on_click=self.propose_merge,
+        )
+        for b in (self.b_rename, self.b_move, self.b_cat, self.b_merge):
             acts.addWidget(b)
         note = QLabel(tr("Proposals go to Review Changes and are applied only after approval."))
         note.setObjectName("Muted")
@@ -225,6 +232,7 @@ class AllItemsPage(BasePage):
             self.form.removeRow(0)
         it = self._current()
         self._set_actions_enabled(it is not None)
+        self.b_merge.setEnabled(len(selected_source_rows(self.table)) == 2)
         if it is None:
             self.d_title.setText(tr("Select an item"))
             return
@@ -294,10 +302,51 @@ class AllItemsPage(BasePage):
         if new:
             self._propose(it, ChangeAction.CHANGE_CATEGORY, it.folder_name or tr("No Folder"), new)
 
+    def _selected_items(self) -> list[VaultItem]:
+        v = self.state.vault
+        if v is None:
+            return []
+        items = [v.item_by_key(self.model.rows[r]["_key"]) for r in selected_source_rows(self.table)]
+        return [i for i in items if i is not None]
+
+    def propose_merge(self, confirmed: bool | None = None) -> bool:
+        items = self._selected_items()
+        if len(items) != 2:
+            dialogs.info(
+                self,
+                tr("Merge"),
+                tr("Select exactly two items: the password item and the passkey item of one account."),
+            )
+            return False
+        source, target = orient(*items)
+        blockers = merge_blockers(source, target)
+        if blockers:
+            dialogs.info(self, tr("Cannot merge"), "\n".join("• " + b for b in blockers))
+            return False
+        if confirmed is None:
+            confirmed = dialogs.confirm(
+                self,
+                tr("Merge"),
+                tr(
+                    "The passkey from '{src}' will be moved unchanged into '{dst}', and '{src}' "
+                    "will be removed from the exported file. This happens only after you approve "
+                    "the proposal in Review Changes. Continue?"
+                ).format(src=source.name or tr("(unnamed)"), dst=target.name or tr("(unnamed)")),
+            )
+        if not confirmed:
+            return False
+        try:
+            self.state.propose_merge(source, target, tr("Manual"))
+        except ReviewError as exc:
+            dialogs.info(self, tr("Cannot merge"), tr(str(exc)))
+            return False
+        self.state.add_activity(tr("Merge proposed"), f"{source.name} → {target.name}", "info")
+        return True
+
     def _propose(self, it: VaultItem, action: ChangeAction, orig: str, new: str) -> None:
         try:
             self.state.propose(it, action, orig, new, tr("Manual"))
         except ReviewError as exc:
-            dialogs.info(self, tr("Nothing to propose"), str(exc))
+            dialogs.info(self, tr("Nothing to propose"), tr(str(exc)))
             return
         self.state.add_activity(tr("Change proposed"), f"{tr(action.value)}: {it.name}", "info")

@@ -11,7 +11,8 @@ from PySide6.QtCore import QObject, Signal
 from app.core.categorizer import Categorizer, CategoryResult
 from app.core.exporter import ExportOptions, ExportResult, write_export
 from app.core.importer import load_file
-from app.core.review_manager import ChangeAction, ChangeStatus, ProposedChange, ReviewManager
+from app.core.merger import merge_blockers
+from app.core.review_manager import ChangeAction, ChangeStatus, ProposedChange, ReviewError, ReviewManager
 from app.i18n import tr
 from app.models.vault import Vault, VaultItem
 from app.services.analysis import AnalysisResult, analyze, compute_stats
@@ -133,6 +134,23 @@ class AppState(QObject):
         self, item: VaultItem, action: ChangeAction, original: str, proposed: str, source: str
     ) -> ProposedChange:
         change = self.review.propose(item.key, item.name, action, original, proposed, source)
+        self.review_changed.emit()
+        return change
+
+    def propose_merge(self, source: VaultItem, target: VaultItem, origin: str) -> ProposedChange:
+        """Propose moving the passkey of ``source`` into ``target`` (source is then removed)."""
+        blockers = merge_blockers(source, target)
+        if blockers:
+            raise ReviewError("\n".join(blockers))
+        change = self.review.propose(
+            source.key,
+            source.name,
+            ChangeAction.MERGE,
+            source.name or tr("(unnamed)"),
+            target.name or tr("(unnamed)"),
+            origin,
+            target_key=target.key,
+        )
         self.review_changed.emit()
         return change
 

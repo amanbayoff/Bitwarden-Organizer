@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.0.0 |
-| Report date | 2026-12-11 |
+| Version | 1.1.0 |
+| Report date | 2026-12-12 |
 | Data used | Synthetic fixtures only (`tests/fixtures/`, `app/resources/sample_vault.json`) |
 
 This report separates what was **actually executed** from what is **delegated to
@@ -15,6 +15,12 @@ CI**. Nothing below claims manual testing that did not happen.
 |---|---|
 | Linux x86-64 dev container, Python 3.13.18, PySide6 6.12.1, Qt offscreen platform | Full pytest suite, coverage, Ruff, Gitleaks, pip-audit, actionlint, structure validation, PyInstaller one-file build of the Linux binary + its `--self-test` and `--version` |
 | GitHub Actions `windows-latest`, Python 3.13 | Lint, full test suite, one-folder + one-file Windows x64 builds, EXE validation and smoke tests (see §6) |
+
+## 0. Changes in 1.1.0
+
+* **Fix:** buttons that did nothing (bug #15): delete duplicates, approve deletions, edit proposals, restore categories, reset settings.
+* **New:** merge a passkey-only item into the password item of the same account (*Passkeys → Можно объединить*, or *All Items → Объединить…*).
+* Review selection kept after actions; progress texts translated.
 
 ## 2. Tests executed (local, Linux)
 
@@ -28,9 +34,10 @@ CI**. Nothing below claims manual testing that did not happen.
 | `test_review.py` – rename examples, review approve/reject/edit/remove/undo/replace/validation | 23 | pass |
 | `test_settings.py` – settings persistence/validation, dashboard statistics | 7 | pass |
 | `test_security.py` – no network imports, runtime socket guard, no secrets in logs/report, redaction, file permissions, temp cleanup, fixtures synthetic, `.gitignore`, no tracked vault exports | 12 | pass |
-| `test_gui.py` – window, all 8 nav buttons, empty states, dashboard numbers, quick actions, search/filters/sort, no secrets rendered, details + manual proposals, rename queue/edit, review workflow, duplicate deletion guard + confirmation, categories + custom rule dialog, passkeys, settings, GUI export integrity, source refusal, import errors, file dialogs, min-size layout (normal and 1.5× font), responsiveness during 8 000-item import, self-test, `--version` | 25 | pass |
+| `test_gui.py` – window, all 8 nav buttons, empty states, dashboard numbers, quick actions, search/filters/sort, no secrets rendered, details + manual proposals, rename queue/edit, review workflow, duplicate deletion guard + confirmation, categories + custom rule dialog, passkeys, settings, GUI export integrity, source refusal, import errors, file dialogs, min-size layout (normal and 1.5× font), responsiveness during 8 000-item import, self-test, `--version`; **v1.1: real mouse clicks** on Duplicates delete (+ cancel), Review Select All / Approve (with deletion confirmation) / Undo / Edit / Reject / Remove, Settings restore/reset, merge from Passkeys page → approve → export, manual merge in All Items, refused merge with reason | 32 | pass |
+| `test_merge.py` (v1.1) – fixture suggests exactly the Yandex pair (95 %), items with both password and passkey ignored, confidence with empty usernames, ambiguous targets not suggested, 10 refusal rules (different usernames, password/notes/fields in passkey item, no common site, several passkeys, no passkey, target has passkey, different owners, non-login), self-merge, orientation, review rules (target required, not editable, undo), export: pending/rejected not applied, approved merge moves passkey byte-for-byte, password unchanged, URIs/username added, target deleted → skipped, two merges into one target → second skipped, write + re-import + report without secrets, source file unchanged | 20 | pass |
 | `test_i18n.py` – every UI string has a Russian translation (AST scan of `tr()` calls, table headers, page titles, enums, categories), placeholders preserved, Russian default + persistence, `tr`/`untr`/plural rules, main window rendered in Russian, Russian import errors / export folders / report, Russian layout fits 1100×700 | 15 | pass |
-| **Total** | **165** | **165 passed, 0 failed, 0 skipped** |
+| **Total** | **192** | **192 passed, 0 failed, 0 skipped** |
 
 Coverage (branch coverage, `app/`): **92 %** (CI gate: ≥ 85 %).
 Uncovered code is mainly modal dialog wrappers (replaced by stubs in tests) and
@@ -66,12 +73,15 @@ code executed inside worker threads, which coverage does not trace.
 | 12 | High | **Found by Windows CI:** `test_layout_fits_minimum_size` failed on `windows-latest` (window minimum width 1410 px > 1100 px) although it passed on Linux | wider Windows font metrics; page content dictated the window minimum size | every page is wrapped in a scroll area, so content can never force the window above 1100×700 | `test_layout_fits_minimum_size`, `test_layout_fits_with_large_font` |
 | 13 | Medium | Russian labels overflowed at 1100×700 (Dashboard 943 px, Review 986 px, Categories 876 px content width vs 850 px available; clipped quick-action and category buttons) | longer Russian strings | word-wrapping stat/activity labels, two-row Review toolbar, shorter labels, wider category list | `test_russian_layout_fits_minimum_window` + screenshots |
 | 14 | Low | Security test flagged the word "clipboard" in translated UI text | text search instead of code check | test now inspects the AST for any clipboard API use | `test_no_clipboard_usage` |
+| 15 | **High** (reported by the user in v1.0.0) | Duplicates: after checking items, *Mark Checked for Deletion…* did nothing. The same defect silently disabled *Edit…* and approving deletions in Review Changes, *Restore Default Categories* and *Reset to Defaults* | `button()` connected `clicked(bool)` directly; the handlers' first optional parameter (`confirmed` / `new_value`) received `False` and returned immediately. Tests called the handlers directly, so the defect was not caught | `button()` no longer forwards the `checked` argument | 6 new real-click tests; verified that they **fail** with the old code (4 failures) and pass with the fix |
+| 16 | Low | Review Changes lost the row selection after *Edit…* / Approve, so Reject/Remove became disabled | model reset on refresh | selection is restored after refresh | `test_click_review_buttons` |
+| 17 | Low | Analysis progress texts in the status bar were not translated | missing `tr()` | translated | `test_every_ui_string_has_a_russian_translation` |
 
 ## 5. Build verification
 
 | Build | Where | Result |
 |---|---|---|
-| PyInstaller one-file **Linux** binary (spec validation) | local | built; `--self-test` passed (21/21 checks, frozen=true) — before the Russian UI was added; the self-test now has 22 checks incl. `ui_language` and is re-run by CI; `--version` → `Bitwarden Organizer 1.0.0` |
+| PyInstaller one-file **Linux** binary (spec validation) | local | built; `--self-test` passed (21/21 checks, frozen=true) on v1.0.0 sources; the self-test now has 24 checks (incl. `ui_language`, `merge_suggested`, `merge_applied`) and is executed on the frozen Windows EXE by CI |
 | PyInstaller one-folder **Windows x64** + self-test | GitHub Actions | see §6 |
 | PyInstaller one-file **Windows x64** `dist/BitwardenOrganizer.exe` + PE/x64/version checks + self-test + `--version` + 20 s GUI start | GitHub Actions | see §6 |
 
@@ -117,6 +127,6 @@ rendered screenshots (offscreen Qt platform).
 
 ## 9. Release readiness
 
-All validation jobs passed on Windows (§6). Release `v1.0.0` is published by a
-`workflow_dispatch` on `main`, which re-runs lint, tests, security and the
-Windows build and publishes only if every job succeeds.
+Release `v1.1.0` is published only by a `workflow_dispatch` on `main`, which
+re-runs lint, tests, security and the Windows build/EXE validation and publishes
+only if every job succeeds. v1.0.0 was released on 2026-12-11 the same way.

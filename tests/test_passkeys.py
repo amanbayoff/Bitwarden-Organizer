@@ -4,9 +4,9 @@ from app.core.passkey_detector import LIMITATION_NOTE, detect_passkeys
 
 def test_detect_fixture(vault):
     rep = detect_passkeys(vault.items)
-    assert len(rep.passkeys) == 3
+    assert len(rep.passkeys) == 4
     complete = [p for p in rep.passkeys if p.complete]
-    assert {p.metadata["rpId"] for p in complete} == {"google.com", "github.com"}
+    assert {p.metadata["rpId"] for p in complete} == {"google.com", "github.com", "yandex.ru"}
     incomplete = [p for p in rep.passkeys if not p.complete]
     assert incomplete[0].missing_fields == ["keyValue"]
     assert "Incomplete" in incomplete[0].status
