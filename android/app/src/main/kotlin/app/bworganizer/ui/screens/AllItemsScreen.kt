@@ -1,5 +1,6 @@
 package app.bworganizer.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ fun deleteMessage(c: Controller, keys: Collection<String>): String {
 
 private enum class ItemDialog { NONE, DETAILS, MERGE, CATEGORY, FOLDER, DELETE }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AllItemsScreen(c: Controller) {
     c.revision
@@ -90,7 +92,9 @@ fun AllItemsScreen(c: Controller) {
                 modifier = Modifier.fillMaxWidth().testTag("search"),
             )
         }
-        item {
+        // Sticky: the actions stay visible while the user scrolls through the list.
+        stickyHeader {
+          Column(Modifier.fillMaxWidth().background(Palette.BG).padding(vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Selected: {n}").fmt("n" to selected.size) + " · " + tr("Shown: {n}").fmt("n" to items.size),
                     color = Palette.TEXT_2, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -105,6 +109,7 @@ fun AllItemsScreen(c: Controller) {
                 ActionButton(tr("Delete…"), Icons.Filled.Delete, Tone.DANGER, enabled = selected.isNotEmpty(),
                     modifier = Modifier.testTag("delete")) { dialog = ItemDialog.DELETE }
             }
+          }
         }
         if (items.isEmpty()) item { EmptyState(tr("No items")) }
         items(items, key = { it.key }) { it ->

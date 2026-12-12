@@ -172,7 +172,7 @@ class AppUiTest {
         rule.onNodeWithTag("merge").assertIsNotEnabled()
         click("check_$yandex")
         click("check_$yandexPasskey")
-        rule.onNodeWithTag("merge").assertIsEnabled()
+        node("merge").assertIsEnabled()
         click("merge")
         dialogConfirm()
         assertEquals(yandex, c.session.review.find(yandexPasskey, ChangeAction.MERGE)?.targetKey)
