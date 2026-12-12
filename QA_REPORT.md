@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.1.0 |
+| Version | 1.2.0 |
 | Report date | 2026-12-12 |
 | Data used | Synthetic fixtures only (`tests/fixtures/`, `app/resources/sample_vault.json`) |
 
@@ -16,7 +16,20 @@ CI**. Nothing below claims manual testing that did not happen.
 | Linux x86-64 dev container, Python 3.13.18, PySide6 6.12.1, Qt offscreen platform | Full pytest suite, coverage, Ruff, Gitleaks, pip-audit, actionlint, structure validation, PyInstaller one-file build of the Linux binary + its `--self-test` and `--version` |
 | GitHub Actions `windows-latest`, Python 3.13 | Lint, full test suite, one-folder + one-file Windows x64 builds, EXE validation and smoke tests (see §6) |
 
-## 0. Changes in 1.1.0
+## 0. Changes in 1.2.0
+
+* **New:** update check on start (can be switched off in *Settings → Updates*) and a
+  *Check for Updates* button; delta updates (bsdiff) with fallback to the full
+  download; SHA-256 verification before the EXE is replaced; restart and a
+  *What's new* window after the update.
+* **Changed privacy statement:** the app is no longer fully offline. The update
+  check is the only network access (GitHub release assets, https, host
+  allow-list); no vault data is sent. Network code is confined to
+  `app/services/updater.py` (enforced by `test_security.py`).
+* Release workflow publishes `desktop.json` and the delta patch to the
+  `update-channel` release.
+
+## 0a. Changes in 1.1.0
 
 * **Fix:** buttons that did nothing (bug #15): delete duplicates, approve deletions, edit proposals, restore categories, reset settings.
 * **New:** merge a passkey-only item into the password item of the same account (*Passkeys → Можно объединить*, or *All Items → Объединить…*).
@@ -33,13 +46,15 @@ CI**. Nothing below claims manual testing that did not happen.
 | `test_passkeys.py` – detection, incomplete records, unknown records, key material never exposed, no fabrication | 6 | pass |
 | `test_review.py` – rename examples, review approve/reject/edit/remove/undo/replace/validation | 23 | pass |
 | `test_settings.py` – settings persistence/validation, dashboard statistics | 7 | pass |
-| `test_security.py` – no network imports, runtime socket guard, no secrets in logs/report, redaction, file permissions, temp cleanup, fixtures synthetic, `.gitignore`, no tracked vault exports | 12 | pass |
+| `test_security.py` – network imports only in the updater, network code confined, update hosts allow-list, window start without network, runtime socket guard, no secrets in logs/report, redaction, file permissions, temp cleanup, fixtures synthetic, `.gitignore`, no tracked vault exports | 15 | pass |
+| `test_updater.py` (v1.2) – version compare, manifest validation (platform, schema, version, https/host allow-list, sha256, size), redirect refusal, URL refusal before any connection, delta rebuild downloads only the patch, fallback to full on changed base or corrupt patch, damaged full download rejected, EXE replace + `.old` cleanup, restore on failed replace, changelog selection, startup *What's new* + no auto check when disabled, fresh install shows no changelog, manual check → dialog → delta install (real button click), latest/failed messages, setting persisted, source run opens download page, `tools/make_update.py` manifest round trip, useless delta skipped, changelog entries present, Android patch format + fixture | 21 | pass |
 | `test_gui.py` – window, all 8 nav buttons, empty states, dashboard numbers, quick actions, search/filters/sort, no secrets rendered, details + manual proposals, rename queue/edit, review workflow, duplicate deletion guard + confirmation, categories + custom rule dialog, passkeys, settings, GUI export integrity, source refusal, import errors, file dialogs, min-size layout (normal and 1.5× font), responsiveness during 8 000-item import, self-test, `--version`; **v1.1: real mouse clicks** on Duplicates delete (+ cancel), Review Select All / Approve (with deletion confirmation) / Undo / Edit / Reject / Remove, Settings restore/reset, merge from Passkeys page → approve → export, manual merge in All Items, refused merge with reason | 32 | pass |
 | `test_merge.py` (v1.1) – fixture suggests exactly the Yandex pair (95 %), items with both password and passkey ignored, confidence with empty usernames, ambiguous targets not suggested, 10 refusal rules (different usernames, password/notes/fields in passkey item, no common site, several passkeys, no passkey, target has passkey, different owners, non-login), self-merge, orientation, review rules (target required, not editable, undo), export: pending/rejected not applied, approved merge moves passkey byte-for-byte, password unchanged, URIs/username added, target deleted → skipped, two merges into one target → second skipped, write + re-import + report without secrets, source file unchanged | 20 | pass |
 | `test_i18n.py` – every UI string has a Russian translation (AST scan of `tr()` calls, table headers, page titles, enums, categories), placeholders preserved, Russian default + persistence, `tr`/`untr`/plural rules, main window rendered in Russian, Russian import errors / export folders / report, Russian layout fits 1100×700 | 15 | pass |
-| **Total** | **192** | **192 passed, 0 failed, 0 skipped** |
+| `test_android_sync.py` – generated Android files up to date, golden data synthetic | 2 | pass |
+| **Total** | **218** | **218 passed, 0 failed, 0 skipped** |
 
-Coverage (branch coverage, `app/`): **92 %** (CI gate: ≥ 85 %).
+Coverage (branch coverage, `app/`): **91 %** (CI gate: ≥ 85 %).
 Uncovered code is mainly modal dialog wrappers (replaced by stubs in tests) and
 code executed inside worker threads, which coverage does not trace.
 
@@ -125,6 +140,12 @@ rendered screenshots (offscreen Qt platform).
 ## 8. Remaining known issues / risks
 
 * The EXE is not code-signed (SmartScreen warning on first launch).
+* The self-update is tested with fake downloads and a fake EXE path; replacing a
+  *running* EXE on Windows and the restart are exercised only by code review
+  and the CI smoke tests, not by a real update between two published releases.
+  v1.1.0 has no updater, so users of 1.1.0 must download 1.2.0 once by hand.
+* The update check needs the repository's release assets to be publicly
+  downloadable.
 * Windows-specific rendering (Segoe UI font metrics, DPI scaling) is only
   validated by the CI smoke tests, not by visual inspection on Windows.
 * Domain grouping uses a built-in suffix list rather than the full Public
@@ -132,6 +153,6 @@ rendered screenshots (offscreen Qt platform).
 
 ## 9. Release readiness
 
-Release `v1.1.0` is published only by a `workflow_dispatch` on `main`, which
+Release `v1.2.0` is published only by a `workflow_dispatch` on `main`, which
 re-runs lint, tests, security and the Windows build/EXE validation and publishes
-only if every job succeeds. v1.0.0 was released on 2026-12-11 the same way.
+only if every job succeeds. v1.0.0 (2026-12-11) and v1.1.0 (2026-12-12) were released the same way.

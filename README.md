@@ -7,7 +7,9 @@ Bitwarden Organizer is a local-first Windows desktop application that organizes
 passkey detection, smart renaming and a full review-and-approve workflow before
 anything is written to a new, Bitwarden-compatible JSON file.
 
-Everything runs on your computer. No cloud, no API calls, no telemetry.
+Everything runs on your computer. No cloud, no API calls, no telemetry. Vault
+data never leaves the device; the only network request is the optional update
+check (see [Updates](#updates)).
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -224,8 +226,10 @@ desktop app; the interface is Russian by default (English in Settings).
 * Files are opened and saved only through the Android file picker (Storage
   Access Framework). The imported file is only read; an export to the same
   document is refused and every written file is read back and compared.
-* The APK requests **no permissions** (no internet), disables backups and blocks
-  screenshots by default (can be turned off in Settings).
+* The APK requests only `INTERNET` (optional update check) and
+  `REQUEST_INSTALL_PACKAGES` (hands a verified update to the system installer,
+  which asks you to confirm). It disables backups and blocks screenshots by
+  default (can be turned off in Settings).
 * Shared data (category rules, brands, Russian dictionary) is generated from the
   desktop sources: `python tools/gen_android.py` (`--check` in tests).
 
@@ -252,11 +256,37 @@ can no longer be installed over an existing installation.
 
 ---
 
+## Updates
+
+Both apps check for a new version when they start (**Settings → Updates**: the
+automatic check can be switched off; *Check for Updates* checks on demand).
+
+* The check downloads one small manifest from this repository's GitHub release
+  `update-channel` (`desktop.json` / `android.json`). Only `https` and the hosts
+  `github.com`, `objects.githubusercontent.com` and
+  `release-assets.githubusercontent.com` are allowed (redirects included). No
+  vault data, identifiers or statistics are sent.
+* **Delta updates:** when the installed file matches the previous release, only a
+  bsdiff patch is downloaded and the new file is rebuilt locally. Otherwise, or if
+  anything does not match, the full file is downloaded. The result must match the
+  SHA-256 in the manifest before it is installed.
+* **Windows:** the new EXE replaces the old one next to it (the old one is kept as
+  `.old` until the next start) and the program restarts. A source checkout only
+  opens the download page.
+* **Android:** the APK must have the same package, the announced version and the
+  same signing key; Android's installer then asks for confirmation.
+* After an update a **What's new** window lists the changes
+  (`app/resources/changelog.json`).
+* Releases publish the manifest and patch automatically
+  (`tools/make_update.py`, release jobs in both workflows).
+
 ## Security architecture
 
-* **Offline only** – no networking modules are imported (enforced by
-  `test_security.py`, which also blocks sockets at runtime); Qt networking
-  modules are excluded from the build. No telemetry, analytics or update checks.
+* **Local processing** – vault data never leaves the device. The only network
+  code is the update check in `app/services/updater.py` (`test_security.py`
+  forbids network modules everywhere else and blocks sockets at runtime during
+  import, analysis, export and window start); Qt networking modules are
+  excluded from the build. No telemetry or analytics.
 * **Read-only source** – the import file is opened read-only; export refuses
   to write to the source path (also via symlinks/relative paths).
 * **Secret-free model** – UI/analysis objects never contain passwords, TOTP,

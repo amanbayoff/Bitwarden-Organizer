@@ -227,7 +227,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Platform {
         c.updateCheckStarted()
         viewModelScope.launch {
             try {
-                val info = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME, this::fetch) }
+                val info = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME, this@AppViewModel::fetch) }
                 c.updateChecked(info, manual)
             } catch (e: UpdateException) {
                 c.updateCheckFailed(e.message ?: "", manual)
@@ -258,7 +258,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Platform {
                 val dl = withContext(Dispatchers.IO) {
                     val current = runCatching { File(app.applicationInfo.sourceDir).readBytes() }.getOrNull()
                     var shown = -1L
-                    val dl = Updates.buildNewFile(info, current, BuildConfig.VERSION_NAME, this::fetch) { done, total ->
+                    val dl = Updates.buildNewFile(info, current, BuildConfig.VERSION_NAME, this@AppViewModel::fetch) { done, total ->
                         val pct = if (total > 0) 100 * done / total else -1
                         if (pct != shown) {
                             shown = pct
