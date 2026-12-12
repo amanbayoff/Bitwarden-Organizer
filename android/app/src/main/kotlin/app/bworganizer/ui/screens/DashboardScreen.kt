@@ -117,7 +117,7 @@ fun DashboardScreen(c: Controller) {
             BwoCard {
                 SectionHeader(BwoIcons.Shield, tr("Local Security Status"), Palette.SUCCESS)
                 listOf(
-                    tr("Offline processing") to tr("No network calls, telemetry or analytics"),
+                    tr("Local processing") to tr("Vault data never leaves this device; no telemetry"),
                     tr("Read-only source") to tr("The original export file is never modified"),
                     tr("No secret logging") to tr("Passwords, TOTP and keys are never logged"),
                     tr("Approval required") to tr("Only approved changes are exported"),

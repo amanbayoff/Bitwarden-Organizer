@@ -116,7 +116,13 @@ class SettingsPage(BasePage):
         t.setObjectName("SectionTitle")
         sec.lay.addWidget(t)
         for ic, text in (
-            ("wifi-off", tr("Fully offline: no network requests, telemetry, analytics or updates.")),
+            (
+                "wifi-off",
+                tr(
+                    "Vault data never leaves this device: no telemetry or analytics. The only "
+                    "network request is the optional update check."
+                ),
+            ),
             ("lock", tr("The imported file is opened read-only and is never overwritten.")),
             (
                 "shield",
@@ -139,6 +145,35 @@ class SettingsPage(BasePage):
         self.paths.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         sec.lay.addWidget(self.paths)
         col.addWidget(sec)
+
+        upd = Card()
+        t = QLabel(tr("Updates"))
+        t.setObjectName("SectionTitle")
+        upd.lay.addWidget(t)
+        self.auto_update = QCheckBox(tr("Check for updates automatically when the program starts"))
+        self.auto_update.setToolTip(
+            tr("Only a small update file is requested from GitHub. Vault data is never sent.")
+        )
+        upd.lay.addWidget(self.auto_update)
+        urow = QHBoxLayout()
+        self.b_check = button(tr("Check for Updates"), "refresh", on_click=self.check_updates)
+        urow.addWidget(self.b_check)
+        self.update_status = QLabel(tr("Current version: {v}").format(v=__version__))
+        self.update_status.setObjectName("Muted")
+        self.update_status.setWordWrap(True)
+        urow.addWidget(self.update_status, 1)
+        upd.lay.addLayout(urow)
+        hint = QLabel(
+            tr(
+                "Updates are delta updates: only the changed part is downloaded. "
+                "The result is verified with SHA-256 before it replaces the program."
+            )
+        )
+        hint.setObjectName("Muted")
+        hint.setWordWrap(True)
+        upd.lay.addWidget(hint)
+        col.addWidget(upd)
+        self.updates = None
 
         about = Card()
         t = QLabel(tr("About"))
@@ -168,6 +203,7 @@ class SettingsPage(BasePage):
         self.prefix.setText(s.category_folder_prefix)
         self.report.setChecked(s.write_report)
         self.lang.setCurrentIndex(max(0, self.lang.findData(s.language)))
+        self.auto_update.setChecked(s.auto_update_check)
         self.paths.setText(tr("Settings file: {p}").format(p=self.state.store.path))
 
     def on_review_changed(self) -> None:
@@ -182,7 +218,31 @@ class SettingsPage(BasePage):
         s.category_folder_prefix = self.prefix.text()
         s.write_report = self.report.isChecked()
         s.language = self.lang.currentData() or "ru"
+        s.auto_update_check = self.auto_update.isChecked()
         return s
+
+    # ------------------------------------------------------------ updates
+    def attach_updates(self, ctrl) -> None:
+        self.updates = ctrl
+        ctrl.state_changed.connect(self._update_state)
+        self._update_state()
+
+    def _update_state(self) -> None:
+        c = self.updates
+        if c is None:
+            return
+        busy = c.checking or c.downloading
+        self.b_check.setEnabled(not busy)
+        text = tr("Current version: {v}").format(v=__version__)
+        if c.checking:
+            text += " · " + tr("Checking for updates…")
+        elif c.last_result:
+            text += " · " + c.last_result
+        self.update_status.setText(text)
+
+    def check_updates(self) -> None:
+        if self.updates is not None:
+            self.updates.check(manual=True)
 
     def save(self) -> None:
         new = self.collect()

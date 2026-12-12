@@ -11,6 +11,7 @@ data class Settings(
     val categoryFolderPrefix: String = "",
     val writeReport: Boolean = true,
     val blockScreenshots: Boolean = true,
+    val autoUpdateCheck: Boolean = true,
 ) {
     fun validated() = copy(
         confidenceThreshold = confidenceThreshold.coerceIn(0.0, 1.0),

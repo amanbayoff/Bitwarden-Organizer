@@ -133,6 +133,7 @@ fun App(c: Controller) {
                             Page.REVIEW -> ReviewScreen(c)
                             Page.SETTINGS -> SettingsScreen(c)
                         }
+                        UpdateDialogs(c)
                         val busy = c.busy
                         if (busy != null) {
                             Box(

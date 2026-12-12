@@ -3,6 +3,8 @@
 Writes:
   android/core/src/main/kotlin/app/bworganizer/core/generated/SharedData.kt
       domain suffixes, brands, abbreviations, filler words, default categories
+  android/core/src/main/kotlin/app/bworganizer/core/generated/Changelog.kt
+      Android release notes (app/resources/changelog.json)
   android/core/src/main/kotlin/app/bworganizer/core/generated/RuStrings.kt
       the Russian UI dictionary (app/i18n_ru.py)
   tests/fixtures/golden_analysis.json
@@ -89,6 +91,22 @@ def ru_strings() -> str:
     lines.append("internal val RU: Map<String, String> = HashMap<String, String>().also {")
     lines += [f"    part{n}(it)" for n in range(len(chunks))]
     lines.append("}\n")
+    return "\n".join(lines)
+
+
+def changelog() -> str:
+    doc = json.loads((ROOT / "app" / "resources" / "changelog.json").read_text(encoding="utf-8"))
+    lines = [HEADER, "package app.bworganizer.core.generated\n"]
+    lines.append("import app.bworganizer.core.ChangelogEntry\n")
+    lines.append("/** Release notes of the Android app (app/resources/changelog.json, newest first). */")
+    lines.append("val ANDROID_CHANGELOG: List<ChangelogEntry> = listOf(")
+    for e in doc["android"]:
+        lines.append("    ChangelogEntry(")
+        lines.append(f"        {kstr(e['version'])}, {kstr(e.get('date', ''))},")
+        lines.append(f"        ru = {klist(e['ru'])},")
+        lines.append(f"        en = {klist(e['en'])},")
+        lines.append("    ),")
+    lines.append(")\n")
     return "\n".join(lines)
 
 
@@ -334,6 +352,7 @@ def outputs() -> dict[Path, str]:
     return {
         GEN_DIR / "SharedData.kt": shared_data(),
         GEN_DIR / "RuStrings.kt": ru_strings(),
+        GEN_DIR / "Changelog.kt": changelog(),
         GOLDEN: golden(),
     }
 

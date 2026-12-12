@@ -668,4 +668,62 @@ RU: dict[str, str] = {
     "A merge needs a different target item.": "Для объединения нужна другая запись.",
     "The proposed value is identical to the original value.": "Новое значение совпадает с исходным.",
     "Unknown change #{id}": "Неизвестное изменение №{id}",
+    # ---- updates (1.2.0)
+    "A new version {v} is available (you have {cur}).": "Доступна новая версия {v} (у вас {cur}).",
+    (
+        "Automatic installation works only for the Windows EXE. Download the new version from the "
+        "releases page."
+    ): (
+        "Автоматическая установка работает только для Windows EXE. Скачайте новую версию со страницы релизов."
+    ),
+    "Bitwarden Organizer was updated to version {v}.": "Bitwarden Organizer обновлён до версии {v}.",
+    "Check for Updates": "Проверить обновления",
+    "Check for updates automatically when the program starts": (
+        "Автоматически проверять обновления при запуске программы"
+    ),
+    "Checking for updates…": "Проверка обновлений…",
+    "Could not check for updates: {e}": "Не удалось проверить обновления: {e}",
+    "Current version: {v}": "Текущая версия: {v}",
+    "Downloading update {v}…": "Загрузка обновления {v}…",
+    "Items loaded: {n}": "Загружено записей: {n}",
+    "Later": "Позже",
+    "Local processing": "Локальная обработка",
+    "Only a small update file is requested from GitHub. Vault data is never sent.": (
+        "С GitHub запрашивается только небольшой файл обновления. Данные хранилища никогда не отправляются."
+    ),
+    "Open download page": "Открыть страницу загрузки",
+    "Ready · vault data stays on this device": "Готово · данные хранилища остаются на этом устройстве",
+    "Restart the program now?": "Перезапустить программу сейчас?",
+    "The update could not be installed: {e}": "Не удалось установить обновление: {e}",
+    "Update available": "Доступно обновление",
+    "Update failed": "Ошибка обновления",
+    "Update installed": "Обновление установлено",
+    "Update now": "Обновить сейчас",
+    "Update {v} installed ({kind}, {mb:.1f} MiB downloaded).": (
+        "Обновление {v} установлено ({kind}, загружено {mb:.1f} МиБ)."
+    ),
+    "Updates": "Обновления",
+    (
+        "Updates are delta updates: only the changed part is downloaded. The result is verified with "
+        "SHA-256 before it replaces the program."
+    ): (
+        "Обновления дельта-типа: загружается только изменённая часть. Перед заменой программы "
+        "результат проверяется по SHA-256."
+    ),
+    (
+        "Vault data never leaves this device: no telemetry or analytics. The only network request is "
+        "the optional update check."
+    ): (
+        "Данные хранилища не покидают устройство: нет телеметрии и аналитики. Единственный сетевой "
+        "запрос — необязательная проверка обновлений."
+    ),
+    "Vault data never leaves this device; no telemetry": (
+        "Данные хранилища не покидают устройство; нет телеметрии"
+    ),
+    "Version {v}": "Версия {v}",
+    "Version {v} is available.": "Доступна версия {v}.",
+    "What's new": "Что нового",
+    "You have the latest version ({v}).": "У вас последняя версия ({v}).",
+    "delta update": "дельта-обновление",
+    "full download": "полная загрузка",
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.bworganizer.core.I18n
 import app.bworganizer.core.Settings
+import app.bworganizer.core.fmt
 import app.bworganizer.core.pct
 import app.bworganizer.core.tr
 import app.bworganizer.ui.ActionButton
@@ -110,10 +111,44 @@ fun SettingsScreen(c: Controller, version: String = c.versionName) {
                 Text(tr("Protects passwords from appearing in the app switcher and screenshots."), color = Palette.TEXT_2, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 listOf(
-                    tr("Fully offline: no network requests, telemetry, analytics or updates."),
+                    tr(
+                        "Vault data never leaves this device: no telemetry or analytics. " +
+                            "The only network request is the optional update check.",
+                    ),
                     tr("The imported file is opened read-only and is never overwritten."),
                     tr("Exports are checked after writing and contain only approved changes."),
                 ).forEach { Text("• $it", fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+            }
+        }
+        item {
+            BwoCard {
+                SectionHeader(BwoIcons.Download, tr("Updates"))
+                Text(tr("Current version: {v}").fmt("v" to version), fontSize = 14.sp)
+                SwitchRow(
+                    tr("Check for updates automatically when the program starts"),
+                    draft.autoUpdateCheck,
+                    Modifier.testTag("auto_update"),
+                ) { draft = draft.copy(autoUpdateCheck = it) }
+                Text(
+                    tr(
+                        "Updates are delta updates: only the changed part is downloaded. " +
+                            "The result is verified with SHA-256 before it replaces the program.",
+                    ),
+                    color = Palette.TEXT_2, fontSize = 12.sp,
+                )
+                Text(
+                    tr("Only a small update file is requested from GitHub. Vault data is never sent."),
+                    color = Palette.TEXT_2, fontSize = 12.sp,
+                )
+                if (c.updateStatus.isNotEmpty()) {
+                    Text(c.updateStatus, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).testTag("update_status"))
+                }
+                Spacer(Modifier.height(8.dp))
+                ActionButton(
+                    tr("Check for Updates"), BwoIcons.Download, Tone.PRIMARY,
+                    enabled = !c.checkingUpdates && !c.downloadingUpdate,
+                    modifier = Modifier.fillMaxWidth().testTag("check_updates"),
+                ) { c.platform.checkForUpdates(true) }
             }
         }
         item {
@@ -151,11 +186,12 @@ fun SettingsScreen(c: Controller, version: String = c.versionName) {
 
 @Composable
 private fun SwitchRow(label: String, value: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
-    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), fontSize = 14.sp)
         Switch(
             checked = value,
             onCheckedChange = onChange,
+            modifier = modifier,
             colors = SwitchDefaults.colors(checkedThumbColor = Palette.BG, checkedTrackColor = Palette.ACCENT),
         )
     }

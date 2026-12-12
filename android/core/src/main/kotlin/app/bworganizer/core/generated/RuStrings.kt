@@ -454,10 +454,46 @@ private fun part2(m: HashMap<String, String>) {
     m["A merge needs a different target item."] = "Для объединения нужна другая запись."
     m["The proposed value is identical to the original value."] = "Новое значение совпадает с исходным."
     m["Unknown change #{id}"] = "Неизвестное изменение №{id}"
+    m["A new version {v} is available (you have {cur})."] = "Доступна новая версия {v} (у вас {cur})."
+    m["Automatic installation works only for the Windows EXE. Download the new version from the releases page."] = "Автоматическая установка работает только для Windows EXE. Скачайте новую версию со страницы релизов."
+    m["Bitwarden Organizer was updated to version {v}."] = "Bitwarden Organizer обновлён до версии {v}."
+    m["Check for Updates"] = "Проверить обновления"
+    m["Check for updates automatically when the program starts"] = "Автоматически проверять обновления при запуске программы"
+}
+
+private fun part3(m: HashMap<String, String>) {
+    m["Checking for updates…"] = "Проверка обновлений…"
+    m["Could not check for updates: {e}"] = "Не удалось проверить обновления: {e}"
+    m["Current version: {v}"] = "Текущая версия: {v}"
+    m["Downloading update {v}…"] = "Загрузка обновления {v}…"
+    m["Items loaded: {n}"] = "Загружено записей: {n}"
+    m["Later"] = "Позже"
+    m["Local processing"] = "Локальная обработка"
+    m["Only a small update file is requested from GitHub. Vault data is never sent."] = "С GitHub запрашивается только небольшой файл обновления. Данные хранилища никогда не отправляются."
+    m["Open download page"] = "Открыть страницу загрузки"
+    m["Ready · vault data stays on this device"] = "Готово · данные хранилища остаются на этом устройстве"
+    m["Restart the program now?"] = "Перезапустить программу сейчас?"
+    m["The update could not be installed: {e}"] = "Не удалось установить обновление: {e}"
+    m["Update available"] = "Доступно обновление"
+    m["Update failed"] = "Ошибка обновления"
+    m["Update installed"] = "Обновление установлено"
+    m["Update now"] = "Обновить сейчас"
+    m["Update {v} installed ({kind}, {mb:.1f} MiB downloaded)."] = "Обновление {v} установлено ({kind}, загружено {mb:.1f} МиБ)."
+    m["Updates"] = "Обновления"
+    m["Updates are delta updates: only the changed part is downloaded. The result is verified with SHA-256 before it replaces the program."] = "Обновления дельта-типа: загружается только изменённая часть. Перед заменой программы результат проверяется по SHA-256."
+    m["Vault data never leaves this device: no telemetry or analytics. The only network request is the optional update check."] = "Данные хранилища не покидают устройство: нет телеметрии и аналитики. Единственный сетевой запрос — необязательная проверка обновлений."
+    m["Vault data never leaves this device; no telemetry"] = "Данные хранилища не покидают устройство; нет телеметрии"
+    m["Version {v}"] = "Версия {v}"
+    m["Version {v} is available."] = "Доступна версия {v}."
+    m["What's new"] = "Что нового"
+    m["You have the latest version ({v})."] = "У вас последняя версия ({v})."
+    m["delta update"] = "дельта-обновление"
+    m["full download"] = "полная загрузка"
 }
 
 internal val RU: Map<String, String> = HashMap<String, String>().also {
     part0(it)
     part1(it)
     part2(it)
+    part3(it)
 }

@@ -308,6 +308,7 @@ jobs:
       group: release
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with:
           name: BitwardenOrganizer-windows-x64
@@ -372,3 +373,48 @@ jobs:
             release/BitwardenOrganizer.zip \
             release/SHA256SUMS.txt \
             release/QA_REPORT.md
+
+      # ---- update channel: delta patch + manifest (read by the app's update check)
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Build delta patch and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          python -m pip install bsdiff4==1.4.4
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft | not) | select(.prerelease | not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[]' \
+            | python3 -c "import sys;v=tuple(map(int,'$V'.split('.')));t=[l.strip() for l in sys.stdin if tuple(map(int,l.strip()[1:].split('.')))<v];t.sort(key=lambda s:tuple(map(int,s[1:].split('.'))));print(t[-1] if t else '')")
+          args=()
+          if [ -n "$prev" ]; then
+            echo "Previous release: $prev"
+            mkdir -p prev
+            gh release download "$prev" --repo "$GITHUB_REPOSITORY" --dir prev \
+              --pattern BitwardenOrganizer.exe --pattern SHA256SUMS.txt
+            (cd prev && grep ' BitwardenOrganizer.exe$' SHA256SUMS.txt | sha256sum -c -)
+            args=(--previous "${prev#v}=prev/BitwardenOrganizer.exe")
+          fi
+          python tools/make_update.py --platform windows-x64 --version "$V" \
+            --new release/BitwardenOrganizer.exe --asset BitwardenOrganizer.exe \
+            --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY" --out update-out "${args[@]}"
+          python3 -c "import sys;sys.path.insert(0,'.');from app.services.updater import parse_manifest;i=parse_manifest(open('update-out/desktop.json','rb').read());assert i.version=='$V', i.version"
+      - name: Publish delta patch and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(update-out/*.patch)
+          if [ ${#patches[@]} -gt 0 ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${patches[@]}"
+          fi
+          if ! gh release view update-channel --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create update-channel --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title "Update channel" \
+              --notes "Machine-readable update manifests used by the apps' update check. Not a download page."
+          fi
+          gh release upload update-channel --repo "$GITHUB_REPOSITORY" --clobber update-out/desktop.json

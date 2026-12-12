@@ -36,6 +36,8 @@ FORBIDDEN_IMPORTS = {
     "websocket",
     "paramiko",
 }
+# The optional update check is the only code allowed to talk to the network.
+NETWORK_ALLOWED = {"updater.py": {"urllib.request"}}
 SECRET_KEYS = {
     "password",
     "totp",
@@ -78,8 +80,50 @@ def test_no_network_modules_imported():
                 names = [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+            allowed = NETWORK_ALLOWED.get(path.name, set()) if path.parent.name == "services" else set()
             for n in names:
-                assert n not in FORBIDDEN_IMPORTS, f"{path.name} imports {n}"
+                assert n not in FORBIDDEN_IMPORTS - allowed, f"{path.name} imports {n}"
+
+
+def test_network_code_is_confined_to_the_updater():
+    users = []
+    for path in _py_files():
+        text = path.read_text(encoding="utf-8")
+        if "urllib.request" in text or "http_get(" in text:
+            users.append(path.relative_to(ROOT).as_posix())
+    assert set(users) <= {"app/services/updater.py", "app/ui/update_ui.py"}, users
+
+
+def test_updater_only_allows_https_github_hosts():
+    from app.services import updater
+
+    assert updater.MANIFEST_URL.startswith("https://github.com/")
+    assert set(updater.ALLOWED_HOSTS) == {
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+    }
+
+
+def test_main_window_starts_without_network(qtbot, monkeypatch, tmp_path):
+    from app.main_window import MainWindow
+    from app.services.app_state import AppState
+    from app.services.settings_store import SettingsStore
+
+    def guard(*a, **k):
+        raise AssertionError("network access attempted")
+
+    monkeypatch.setattr(socket.socket, "connect", guard)
+    monkeypatch.setattr(socket, "create_connection", guard)
+    monkeypatch.setattr(socket, "getaddrinfo", guard)
+    st = AppState(SettingsStore(tmp_path / "s.json"))
+    st.settings.auto_update_check = False
+    w = MainWindow(st)
+    w.quiet = True
+    qtbot.addWidget(w)
+    w.updates.on_startup(None, False)
+    qtbot.wait(1800)
+    assert not w.updates.checking
 
 
 def test_no_clipboard_usage():

@@ -17,6 +17,7 @@ import app.bworganizer.core.ChangeStatus
 import app.bworganizer.core.I18n
 import app.bworganizer.core.Session
 import app.bworganizer.core.Settings
+import app.bworganizer.core.Updates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,6 +35,10 @@ class FakePlatform : Platform {
     override fun requestExport(suggestedName: String) { exports += suggestedName }
     override fun requestSaveReport(suggestedName: String) { reports += suggestedName }
     override fun saveSettings(settings: Settings) { saved = settings }
+    var checks = ArrayList<Boolean>()
+    val installs = ArrayList<String>()
+    override fun checkForUpdates(manual: Boolean) { checks += manual }
+    override fun installUpdate(info: app.bworganizer.core.UpdateInfo) { installs += info.version }
 }
 
 /** Real clicks on the Compose UI (Robolectric, JVM). Synthetic fixture data only. */
@@ -248,5 +253,71 @@ class AppUiTest {
         assertEquals("en", platform.saved?.language)
         assertEquals("en", I18n.language)
         rule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
+    }
+
+    // ------------------------------------------------------------- updates
+    private val manifest = """
+        {"schema":1,"platform":"android","version":"9.0.0","date":"2026-12-12",
+         "notes":{"ru":["Новая функция"],"en":["New feature"]},
+         "full":{"url":"https://github.com/${Updates.REPO}/releases/download/android-v9.0.0/BitwardenOrganizer.apk",
+                 "sha256":"${"a".repeat(64)}","size":100},"deltas":[]}
+    """.trimIndent()
+
+    @Test
+    fun settingsCheckButtonAndAutoUpdateToggle() {
+        start(load = false)
+        go(Page.SETTINGS)
+        click("check_updates")
+        assertEquals(listOf(true), platform.checks)
+        click("auto_update")
+        click("save_settings")
+        assertEquals(false, platform.saved?.autoUpdateCheck)
+    }
+
+    @Test
+    fun updateAvailableDialogInstallsOrPostpones() {
+        start(load = false)
+        val info = Updates.parseManifest(manifest)
+        c.updateChecked(info, manual = false)
+        rule.waitForIdle()
+        rule.onNodeWithText("Новая функция", substring = true).assertIsDisplayed()
+        rule.onNodeWithTag("later").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), platform.installs)
+        c.updateChecked(info, manual = true)
+        rule.waitForIdle()
+        rule.onNodeWithTag("update_now").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("9.0.0"), platform.installs)
+        assertEquals(null, c.updatePrompt)
+    }
+
+    @Test
+    fun changelogShownAfterUpdateOnly() {
+        c = Controller(Session(), platform, "1.0.0")
+        c.showChangelog("1.0.0")
+        assertEquals(null, c.updatePrompt)
+        c.showChangelog("0.9.0")
+        start(load = false)
+        rule.onNodeWithText("Что нового").assertIsDisplayed()
+        rule.onNodeWithTag("update_notes").assertIsDisplayed()
+        rule.onNodeWithTag("ok").performClick()
+        rule.waitForIdle()
+        assertEquals(null, c.updatePrompt)
+    }
+
+    @Test
+    fun updateStatusMessages() {
+        c = Controller(Session(), platform, "1.0.0")
+        c.updateCheckStarted()
+        assertTrue(c.checkingUpdates)
+        c.updateChecked(null, manual = true)
+        assertTrue(c.updateStatus.contains("1.0.0"))
+        assertEquals(c.updateStatus, c.message)
+        c.updateCheckFailed("network error: HTTP 404", manual = false)
+        assertTrue(c.updateStatus.contains("HTTP 404"))
+        start(load = false)
+        go(Page.SETTINGS)
+        node("update_status").assertIsDisplayed()
     }
 }

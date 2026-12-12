@@ -1,0 +1,47 @@
+{
+  "_note": "Release notes shown in the apps after an update and published in update manifests.",
+  "desktop": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-12",
+      "ru": [
+        "Обновления: проверка новой версии при запуске (можно отключить в настройках) и кнопка «Проверить обновления».",
+        "Дельта-обновления: загружается только изменённая часть программы, результат проверяется по SHA-256.",
+        "После обновления показывается окно «Что нового»."
+      ],
+      "en": [
+        "Updates: check for a new version on start (can be turned off in Settings) and a \"Check for updates\" button.",
+        "Delta updates: only the changed part of the program is downloaded; the result is verified with SHA-256.",
+        "A \"What's new\" window is shown after an update."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-12",
+      "ru": [
+        "Объединение пароля и ключа доступа (passkey) одного аккаунта в одну запись.",
+        "Исправлено: кнопка «Удалить» на странице дубликатов не срабатывала."
+      ],
+      "en": [
+        "Merge a password item and a passkey item of the same account into one item.",
+        "Fixed: the Delete button on the Duplicates page did nothing."
+      ]
+    }
+  ],
+  "android": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-12",
+      "ru": [
+        "Первая версия для Android: те же функции и тот же дизайн, что и в программе для компьютера.",
+        "Объединение пароля и ключа доступа, удаление дубликатов, проверка и экспорт изменений.",
+        "Проверка обновлений при запуске и дельта-обновления."
+      ],
+      "en": [
+        "First Android version: the same features and design as the desktop app.",
+        "Merging passwords with passkeys, duplicate removal, review and export.",
+        "Update check on start and delta updates."
+      ]
+    }
+  ]
+}

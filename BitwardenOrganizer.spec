@@ -22,6 +22,7 @@ datas = [
     (str(ROOT / "app" / "resources" / "icon.png"), "app/resources"),
     (str(ROOT / "app" / "resources" / "icon.ico"), "app/resources"),
     (str(ROOT / "app" / "resources" / "sample_vault.json"), "app/resources"),
+    (str(ROOT / "app" / "resources" / "changelog.json"), "app/resources"),
 ]
 
 # Qt modules that are never used - excluded to keep the binary small.
@@ -70,7 +71,7 @@ a = Analysis(  # noqa: F821
     pathex=[str(ROOT)],
     binaries=[],
     datas=datas,
-    hiddenimports=["PySide6.QtSvg"],
+    hiddenimports=["PySide6.QtSvg", "bsdiff4"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

@@ -34,6 +34,7 @@ from app.ui.passkeys import PasskeysPage
 from app.ui.rename import RenamePage
 from app.ui.review import ReviewPage
 from app.ui.settings import SettingsPage
+from app.ui.update_ui import UpdateController
 from app.ui.widgets import IconLabel, ShieldLogo
 from app.utils.paths import resource
 from app.version import APP_NAME, __version__
@@ -127,7 +128,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         sb = self.statusBar()
-        self.status_text = QLabel(tr("Ready · offline"))
+        self.status_text = QLabel(tr("Ready · vault data stays on this device"))
         self.progress = QProgressBar()
         self.progress.setFixedWidth(220)
         self.progress.setRange(0, 100)
@@ -140,6 +141,10 @@ class MainWindow(QMainWindow):
         dash.request_export.connect(self.export_dialog)
         review: ReviewPage = self.pages["review"]  # type: ignore[assignment]
         review.request_export.connect(self.export_dialog)
+        self.updates = UpdateController(self.state, self)
+        self.updates.status.connect(self.status_text.setText)
+        settings_page: SettingsPage = self.pages["settings"]  # type: ignore[assignment]
+        settings_page.attach_updates(self.updates)
         self.state.navigate.connect(self.on_navigate)
         self.state.review_changed.connect(self._update_badge)
         self.state.vault_changed.connect(self._update_badge)
@@ -261,7 +266,7 @@ class MainWindow(QMainWindow):
 
     def _import_done(self, result) -> None:
         vault, analysis = result
-        self._set_busy(False, tr("Items loaded: {n} · offline").format(n=len(vault.items)))
+        self._set_busy(False, tr("Items loaded: {n}").format(n=len(vault.items)))
         self.state.set_vault(vault, analysis)
         self.go("dashboard")
 

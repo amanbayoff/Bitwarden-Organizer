@@ -35,4 +35,8 @@ internal val RU_ANDROID: Map<String, String> = mapOf(
         "Nothing is renamed without approval." to
         "Единообразные названия по брендам и сайтам. Нажмите на предложение, чтобы изменить его. " +
         "Без одобрения ничего не переименовывается.",
+    "Update {v} downloaded ({kind}, {mb} MiB). Confirm the installation." to
+        "Обновление {v} загружено ({kind}, {mb} МиБ). Подтвердите установку.",
+    "Allow installing apps from this source, then check for updates again." to
+        "Разрешите установку приложений из этого источника, затем снова проверьте обновления.",
 )

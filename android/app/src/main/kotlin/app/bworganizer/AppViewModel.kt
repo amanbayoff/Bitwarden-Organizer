@@ -1,8 +1,16 @@
 package app.bworganizer
 
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,13 +21,20 @@ import app.bworganizer.core.ExportException
 import app.bworganizer.core.ImportException
 import app.bworganizer.core.Session
 import app.bworganizer.core.Settings
+import app.bworganizer.core.UpdateException
+import app.bworganizer.core.UpdateInfo
+import app.bworganizer.core.Updates
 import app.bworganizer.core.fmt
 import app.bworganizer.core.tr
 import app.bworganizer.ui.Controller
 import app.bworganizer.ui.Platform
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** A file picker the activity has to show (Storage Access Framework). */
 sealed interface FileRequest {
@@ -39,6 +54,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Platform {
     var request by mutableStateOf<FileRequest?>(null)
     private var sourceUri: Uri? = null
     private var lastExportName: String? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    init {
+        val current = BuildConfig.VERSION_NAME
+        val last = prefs.getString("last_seen_version", null)
+        if (last != null && last != current) controller.showChangelog(last)
+        if (last != current) prefs.edit().putString("last_seen_version", current).apply()
+        if (autoCheck && controller.session.settings.autoUpdateCheck) {
+            viewModelScope.launch {
+                delay(1500)
+                checkForUpdates(false)
+            }
+        }
+    }
 
     override fun requestImport() {
         request = FileRequest.Import
@@ -62,6 +91,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Platform {
             .putString("prefix", settings.categoryFolderPrefix)
             .putBoolean("report", settings.writeReport)
             .putBoolean("secure", settings.blockScreenshots)
+            .putBoolean("auto_update", settings.autoUpdateCheck)
             .apply()
     }
 
@@ -76,6 +106,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Platform {
             categoryFolderPrefix = prefs.getString("prefix", d.categoryFolderPrefix) ?: "",
             writeReport = prefs.getBoolean("report", d.writeReport),
             blockScreenshots = prefs.getBoolean("secure", d.blockScreenshots),
+            autoUpdateCheck = prefs.getBoolean("auto_update", d.autoUpdateCheck),
         ).validated()
     }
 
@@ -187,5 +218,158 @@ class AppViewModel(app: Application) : AndroidViewModel(app), Platform {
         resolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: throw java.io.IOException("no stream")
         val back = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw java.io.IOException("no stream")
         if (!back.contentEquals(bytes)) throw ExportException(tr("Export verification failed: written file differs."))
+    }
+
+    // ------------------------------------------------------------- updates
+    override fun checkForUpdates(manual: Boolean) {
+        val c = controller
+        if (c.checkingUpdates || c.downloadingUpdate) return
+        c.updateCheckStarted()
+        viewModelScope.launch {
+            try {
+                val info = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME, this::fetch) }
+                c.updateChecked(info, manual)
+            } catch (e: UpdateException) {
+                c.updateCheckFailed(e.message ?: "", manual)
+            } catch (e: java.io.IOException) {
+                c.updateCheckFailed("network error: ${e.javaClass.simpleName}", manual)
+            } catch (e: SecurityException) {
+                c.updateCheckFailed("network error: ${e.javaClass.simpleName}", manual)
+            }
+        }
+    }
+
+    override fun installUpdate(info: UpdateInfo) {
+        val c = controller
+        val app = getApplication<Application>()
+        if (c.downloadingUpdate) return
+        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+            c.toast(tr("Allow installing apps from this source, then check for updates again."))
+            val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { app.startActivity(i) }
+            return
+        }
+        c.downloadingUpdate = true
+        val label = tr("Downloading update {v}…").fmt("v" to info.version)
+        c.busy = label
+        viewModelScope.launch {
+            try {
+                val dl = withContext(Dispatchers.IO) {
+                    val current = runCatching { File(app.applicationInfo.sourceDir).readBytes() }.getOrNull()
+                    var shown = -1L
+                    val dl = Updates.buildNewFile(info, current, BuildConfig.VERSION_NAME, this::fetch) { done, total ->
+                        val pct = if (total > 0) 100 * done / total else -1
+                        if (pct != shown) {
+                            shown = pct
+                            main.post { if (c.downloadingUpdate) c.busy = if (pct >= 0) "$label $pct%" else label }
+                        }
+                    }
+                    val dir = File(app.noBackupFilesDir, "update").apply { mkdirs() }
+                    val apk = File(dir, "update.apk")
+                    try {
+                        apk.writeBytes(dl.data)
+                        verifyApk(apk, info.version)
+                        installApk(apk)
+                    } finally {
+                        apk.delete()
+                    }
+                    dl
+                }
+                c.busy = null
+                c.updateDownloaded(info, dl)
+            } catch (e: UpdateException) {
+                c.updateFailed(e.message ?: "")
+            } catch (e: java.io.IOException) {
+                c.updateFailed("network error: ${e.javaClass.simpleName}")
+            } catch (e: SecurityException) {
+                c.updateFailed(e.javaClass.simpleName)
+            } finally {
+                c.downloadingUpdate = false
+                c.busy = null
+            }
+        }
+    }
+
+    /** HTTPS GET from the allow-listed GitHub hosts only; every redirect is checked. */
+    private fun fetch(url: String, maxBytes: Long, progress: ((Long, Long) -> Unit)?): ByteArray {
+        var current = Updates.checkUrl(url)
+        repeat(6) {
+            val conn = URL(current).openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.setRequestProperty("User-Agent", Updates.USER_AGENT)
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location") ?: throw UpdateException("network error: redirect")
+                    current = Updates.checkUrl(URL(URL(current), location).toString())
+                    return@repeat
+                }
+                if (code != 200) throw UpdateException("network error: HTTP $code")
+                return conn.inputStream.use { Updates.readLimited(it, conn.contentLengthLong, maxBytes, progress) }
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw UpdateException("network error: too many redirects")
+    }
+
+    /** Same package, the announced version and (where Android reports it) the same signing key. */
+    private fun verifyApk(apk: File, version: String) {
+        val app = getApplication<Application>()
+        val pm = app.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archive = pm.getPackageArchiveInfo(apk.path, flags) ?: throw UpdateException("the downloaded file is not a valid APK")
+        if (archive.packageName != app.packageName || archive.versionName != version) {
+            throw UpdateException("the downloaded APK does not match the announced update")
+        }
+        val installed = signers(pm.getPackageInfo(app.packageName, flags))
+        val incoming = signers(archive)
+        if (installed.isNotEmpty() && incoming.isNotEmpty() && installed != incoming) {
+            throw UpdateException("the update is not signed with the app's key")
+        }
+    }
+
+    private fun signers(p: PackageInfo): Set<String> {
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            p.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            p.signatures
+        }
+        return sigs?.map { Updates.sha256(it.toByteArray()) }?.toSet() ?: emptySet()
+    }
+
+    /** Hands the APK to the system installer; Android asks the user to confirm. */
+    private fun installApk(apk: File) {
+        val app = getApplication<Application>()
+        val installer = app.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(app.packageName)
+        val id = installer.createSession(params)
+        installer.openSession(id).use { session ->
+            apk.inputStream().use { input ->
+                session.openWrite("update.apk", 0, apk.length()).use { out ->
+                    input.copyTo(out)
+                    session.fsync(out)
+                }
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            val intent = Intent(app, InstallReceiver::class.java).setPackage(app.packageName)
+            session.commit(PendingIntent.getBroadcast(app, id, intent, flags).intentSender)
+        }
+    }
+
+    companion object {
+        /** Tests switch the automatic start-up check off (no network in unit tests). */
+        @Volatile
+        var autoCheck = true
     }
 }

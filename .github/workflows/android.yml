@@ -13,6 +13,8 @@ on:
       - "tests/fixtures/**"
       - "tools/gen_android.py"
       - "app/i18n_ru.py"
+      - "app/resources/changelog.json"
+      - "tools/make_update.py"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [main]
@@ -108,7 +110,7 @@ jobs:
       - name: UI tests (Robolectric), lint, debug + release builds
         working-directory: android
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
-      - name: Inspect APKs (offline, version, no permissions)
+      - name: Inspect APKs (version, exactly the expected permissions)
         working-directory: android
         run: |
           set -euo pipefail
@@ -119,12 +121,11 @@ jobs:
             "$BT/aapt2" dump badging "$apk" > badging.txt
             grep -q "versionName='$V'" badging.txt || { echo "::error::$apk versionName is not $V"; cat badging.txt; exit 1; }
             "$BT/aapt2" dump permissions "$apk" | tee perms.txt
-            if grep -q "uses-permission" perms.txt; then
-              if grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" perms.txt | grep -q "uses-permission"; then
-                echo "::error::$apk requests permissions (the app must be fully offline)"; exit 1
-              fi
-            fi
-            if grep -q "android.permission.INTERNET" perms.txt; then echo "::error::INTERNET permission found"; exit 1; fi
+            # Only the update check (INTERNET) and the system installer hand-off are allowed.
+            got=$(grep -o "uses-permission: name='[^']*'" perms.txt | sed "s/.*name='//; s/'//" \
+              | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort | tr '\n' ' ')
+            want="android.permission.INTERNET android.permission.REQUEST_INSTALL_PACKAGES "
+            if [ "$got" != "$want" ]; then echo "::error::$apk permissions are '$got', expected '$want'"; exit 1; fi
           done
           ls -la app/build/outputs/apk/*/
       - if: always()
@@ -192,7 +193,9 @@ jobs:
           WANT=$(tr -d '[:space:]' < signing-cert.sha256)
           if [ "$GOT" != "$WANT" ]; then echo "::error::APK signed with an unexpected certificate ($GOT)"; exit 1; fi
           "$BT/aapt2" dump badging "$APK" | grep -q "versionName='$V'"
-          if "$BT/aapt2" dump permissions "$APK" | grep -q "android.permission.INTERNET"; then exit 1; fi
+          got=$("$BT/aapt2" dump permissions "$APK" | grep -o "uses-permission: name='[^']*'" | sed "s/.*name='//; s/'//" \
+            | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort | tr '\n' ' ')
+          test "$got" = "android.permission.INTERNET android.permission.REQUEST_INSTALL_PACKAGES "
           mkdir -p ../release
           cp "$APK" "../release/BitwardenOrganizer-android-$V.apk"
           cp QA_REPORT_ANDROID.md ../release/QA_REPORT_ANDROID.md
@@ -222,7 +225,7 @@ jobs:
             echo
             echo "Signing certificate SHA-256: \`$(cat android/signing-cert.sha256)\`"
             echo
-            echo "No permissions are requested (no internet access). Backups are disabled."
+            echo "Permissions: INTERNET only for the optional update check (GitHub releases), REQUEST_INSTALL_PACKAGES only to hand a verified update to the system installer. Vault data never leaves the device. Backups are disabled."
             echo
             echo '```'
             cat release/SHA256SUMS-android.txt
@@ -231,3 +234,51 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Bitwarden Organizer for Android $TAG" --notes-file notes.md --latest=false \
             "release/BitwardenOrganizer-android-$V.apk" release/SHA256SUMS-android.txt release/QA_REPORT_ANDROID.md
+
+      # ---- update channel: delta patch + manifest (read by the app's update check)
+      - uses: actions/setup-python@v6
+        if: ${{ !inputs.dry_run }}
+        with:
+          python-version: "3.13"
+      - name: Build delta patch and update manifest
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          python -m pip install bsdiff4==1.4.4
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft | not) | .tag_name | select(test("^android-v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[]' \
+            | python3 -c "import sys;k=lambda s:tuple(map(int,s.split('-v')[1].split('.')));v=k('android-v$V');t=sorted((l.strip() for l in sys.stdin if k(l.strip())<v),key=k);print(t[-1] if t else '')")
+          args=()
+          if [ -n "$prev" ]; then
+            pv=${prev#android-v}
+            echo "Previous release: $prev"
+            mkdir -p prev
+            gh release download "$prev" --repo "$GITHUB_REPOSITORY" --dir prev \
+              --pattern "BitwardenOrganizer-android-$pv.apk" --pattern SHA256SUMS-android.txt
+            (cd prev && sha256sum -c SHA256SUMS-android.txt)
+            args=(--previous "$pv=prev/BitwardenOrganizer-android-$pv.apk")
+          fi
+          python tools/make_update.py --platform android --version "$V" \
+            --new "release/BitwardenOrganizer-android-$V.apk" --asset "BitwardenOrganizer-android-$V.apk" \
+            --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY" --out update-out "${args[@]}"
+      - name: Publish delta patch and update manifest
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(update-out/*.patch)
+          if [ ${#patches[@]} -gt 0 ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${patches[@]}"
+          fi
+          if ! gh release view update-channel --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create update-channel --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title "Update channel" \
+              --notes "Machine-readable update manifests used by the apps' update check. Not a download page."
+          fi
+          gh release upload update-channel --repo "$GITHUB_REPOSITORY" --clobber update-out/android.json

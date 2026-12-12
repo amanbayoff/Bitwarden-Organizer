@@ -15,6 +15,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--report", help="write --self-test / --version output to this file")
     p.add_argument("--offscreen", action="store_true", help="use the Qt offscreen platform (headless CI)")
+    p.add_argument("--updated-from", help=argparse.SUPPRESS)
     p.add_argument("file", nargs="?", help="optional Bitwarden JSON export to open")
     return p.parse_known_args(argv)[0]
 
@@ -59,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
 
     setup_logging(config_dir() / "logs")
     store = SettingsStore()
+    settings_existed = store.path.exists()
     set_language(store.load().language)
     install_qt_translator(app)
     from app.main_window import MainWindow
@@ -66,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
     win = MainWindow(AppState(store))
     win.show()
+    win.updates.on_startup(args.updated_from, settings_existed)
     if args.file:
         win.start_import(args.file)
     return app.exec()

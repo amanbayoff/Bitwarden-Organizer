@@ -237,7 +237,7 @@ class DashboardPage(BasePage):
         srow.setHorizontalSpacing(24)
         srow.setVerticalSpacing(12)
         checks = [
-            ("wifi-off", tr("Offline processing"), tr("No network calls, telemetry or analytics")),
+            ("wifi-off", tr("Local processing"), tr("Vault data never leaves this device; no telemetry")),
             ("lock", tr("Read-only source"), tr("The original export file is never modified")),
             ("shield", tr("No secret logging"), tr("Passwords, TOTP and keys are never logged")),
             ("check-circle", tr("Approval required"), tr("Only approved changes are exported")),
