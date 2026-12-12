@@ -5,9 +5,17 @@ title = "Bitwarden Organizer gitleaks config"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Synthetic test data markers"
 regexes = [
     '''synthetic-[A-Za-z0-9_.!-]*''',
     '''SYNTHETICSECRET''',
 ]
+
+# Item ids of the SYNTHETIC fixtures are deterministic UUIDs (uuid5), not credentials.
+# Only allowed inside test code and test fixtures.
+[[allowlists]]
+description = "Synthetic UUID item ids in tests"
+condition = "AND"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+paths = ['''^tests/''', '''^android/(app|core)/src/test/''']
