@@ -171,6 +171,22 @@ jobs:
           umask 077
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "BWO_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Check the signing secrets (values are never printed)
+        env:
+          BWO_KEYSTORE_PASSWORD: ${{ secrets.BWO_KEYSTORE_PASSWORD }}
+          BWO_KEY_ALIAS: ${{ secrets.BWO_KEY_ALIAS }}
+          BWO_KEY_PASSWORD: ${{ secrets.BWO_KEY_PASSWORD }}
+        run: |
+          set -uo pipefail
+          bad=0
+          for n in BWO_KEYSTORE_PASSWORD BWO_KEY_ALIAS BWO_KEY_PASSWORD; do
+            if [ -z "${!n}" ]; then echo "::error::Secret $n is empty or not set"; bad=1; fi
+          done
+          [ $bad = 0 ] || exit 1
+          if ! keytool -list -keystore "$BWO_KEYSTORE_FILE" -storepass "$BWO_KEYSTORE_PASSWORD" -alias "$BWO_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::BWO_KEYSTORE_BASE64 / BWO_KEYSTORE_PASSWORD / BWO_KEY_ALIAS do not open the keystore (wrong value, or extra spaces/newlines)"; exit 1
+          fi
+          echo "keystore, password and alias OK"
       - name: Build signed release APK
         working-directory: android
         env:
