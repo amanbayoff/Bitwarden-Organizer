@@ -54,6 +54,9 @@ See the *Actions* tab for the authoritative logs. History on the development bra
 * Run 48949351994 (commit `d53e9f0`): all jobs green (core, 16 + 2 Robolectric tests, lint, APK builds and permission checks).
 * Release run 48950268569 (`main`, 1.0.0): all gates green; signing stopped as designed because the
   signing-key secrets are not set yet, so **no APK was published**.
+* Release run 48960944398 (`main`, commit `2bf7810`): all gates green; APK signed with the pinned
+  certificate (`0daed106…34e5`), exact permissions verified; release `android-v1.0.0` and
+  `android.json` on the update channel published (SHA-256 of the downloaded APK matches the manifest).
 
 ## 5. Not tested / known risks
 
