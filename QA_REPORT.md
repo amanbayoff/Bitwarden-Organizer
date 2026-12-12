@@ -109,6 +109,11 @@ History on the development branch:
 | Windows x64 build & EXE validation (one-folder + one-file, PE/x64 check, FileVersion/ProductVersion 1.0.0, frozen self-test incl. `ui_language`, `--version`, GUI start) | ✅ success |
 | Publish GitHub Release | skipped (only runs on manual dispatch on `main`) |
 
+* Run 48942247856 (commit `b18b1be`, **v1.1.0**: button fix + merge): all jobs green —
+  lint ✅, tests & coverage (Windows) ✅, secret scanning & dependency audit ✅,
+  Windows x64 build & EXE validation (FileVersion 1.1.0, frozen self-test with
+  24 checks incl. `merge_suggested` / `merge_applied`) ✅; release skipped (branch run).
+
 The release run on `main` repeats every validation job before publishing.
 
 ## 7. Manual testing
