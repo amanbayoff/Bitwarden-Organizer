@@ -1,0 +1,233 @@
+name: Android
+
+# Builds and tests the Kotlin Android app on every relevant push / PR.
+# A GitHub Release (tag android-vX.Y.Z) is published ONLY from a manual
+# "Run workflow" with a version input, ONLY after every gate passed, and ONLY
+# with an APK signed by the permanent release key (certificate pinned in
+# android/signing-cert.sha256).
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "android/**"
+      - "tests/fixtures/**"
+      - "tools/gen_android.py"
+      - "app/i18n_ru.py"
+      - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "tests/fixtures/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Android release version (semantic version). Must equal android/VERSION"
+        required: true
+        type: string
+      dry_run:
+        description: "Run every gate and build, but do not publish the release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  version:
+    name: Validate release version
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: check
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V="${INPUT_VERSION#v}"
+          if ! [[ "$V" =~ ^(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "::error::'$INPUT_VERSION' is not MAJOR.MINOR.PATCH (each part 0-99)"; exit 1
+          fi
+          FILE_V=$(tr -d '[:space:]' < android/VERSION)
+          if [ "$V" != "$FILE_V" ]; then
+            echo "::error::Requested $V but android/VERSION is $FILE_V"; exit 1
+          fi
+          TAG="android-v$V"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$TAG already exists. Releases are never overwritten."; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  core:
+    name: Core engine tests (JVM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Parity with the desktop engine, export, merge, review, i18n
+        working-directory: android
+        env:
+          BWO_CORE_ONLY: "1"
+        run: ./gradlew --no-daemon :core:test
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: core-test-reports
+          path: android/core/build/reports/tests/
+          if-no-files-found: ignore
+
+  app:
+    name: App tests, lint & APK build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: UI tests (Robolectric), lint, debug + release builds
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: Inspect APKs (offline, version, no permissions)
+        working-directory: android
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          V=$(tr -d '[:space:]' < VERSION)
+          for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+            test -s "$apk"
+            "$BT/aapt2" dump badging "$apk" > badging.txt
+            grep -q "versionName='$V'" badging.txt || { echo "::error::$apk versionName is not $V"; cat badging.txt; exit 1; }
+            "$BT/aapt2" dump permissions "$apk" | tee perms.txt
+            if grep -q "uses-permission" perms.txt; then
+              if grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" perms.txt | grep -q "uses-permission"; then
+                echo "::error::$apk requests permissions (the app must be fully offline)"; exit 1
+              fi
+            fi
+            if grep -q "android.permission.INTERNET" perms.txt; then echo "::error::INTERNET permission found"; exit 1; fi
+          done
+          ls -la app/build/outputs/apk/*/
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: app-reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
+        with:
+          name: apk-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  release:
+    name: Sign & publish Android release
+    needs: [version, core, app]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      needs.version.result == 'success' && needs.core.result == 'success' && needs.app.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore the permanent signing key (from repository secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.BWO_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64}" ]; then
+            echo "::error::Secret BWO_KEYSTORE_BASE64 is not set. An unsigned or temporarily signed APK is never released."; exit 1
+          fi
+          umask 077
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "BWO_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          BWO_KEYSTORE_PASSWORD: ${{ secrets.BWO_KEYSTORE_PASSWORD }}
+          BWO_KEY_ALIAS: ${{ secrets.BWO_KEY_ALIAS }}
+          BWO_KEY_PASSWORD: ${{ secrets.BWO_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Verify signature, pinned certificate, version and permissions
+        working-directory: android
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee verify.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt
+          GOT=$(grep -m1 "certificate SHA-256 digest" verify.txt | awk '{print $NF}')
+          WANT=$(tr -d '[:space:]' < signing-cert.sha256)
+          if [ "$GOT" != "$WANT" ]; then echo "::error::APK signed with an unexpected certificate ($GOT)"; exit 1; fi
+          "$BT/aapt2" dump badging "$APK" | grep -q "versionName='$V'"
+          if "$BT/aapt2" dump permissions "$APK" | grep -q "android.permission.INTERNET"; then exit 1; fi
+          mkdir -p ../release
+          cp "$APK" "../release/BitwardenOrganizer-android-$V.apk"
+          cp QA_REPORT_ANDROID.md ../release/QA_REPORT_ANDROID.md
+          cd ../release
+          sha256sum "BitwardenOrganizer-android-$V.apk" > SHA256SUMS-android.txt
+          cat SHA256SUMS-android.txt
+      - name: Remove the keystore from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - name: Publish (never overwrites; not marked as latest)
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::$TAG exists"; exit 1; fi
+          {
+            echo "## Bitwarden Organizer for Android v$V"
+            echo
+            echo "Offline organizer for Bitwarden JSON exports on Android 7.0+ (Kotlin, Jetpack Compose). Russian interface by default, English optional."
+            echo
+            echo "- **BitwardenOrganizer-android-$V.apk** - signed with the permanent release key (updates install over previous versions)"
+            echo "- **SHA256SUMS-android.txt** - checksum"
+            echo "- **QA_REPORT_ANDROID.md** - quality assurance report"
+            echo
+            echo "Signing certificate SHA-256: \`$(cat android/signing-cert.sha256)\`"
+            echo
+            echo "No permissions are requested (no internet access). Backups are disabled."
+            echo
+            echo '```'
+            cat release/SHA256SUMS-android.txt
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Bitwarden Organizer for Android $TAG" --notes-file notes.md --latest=false \
+            "release/BitwardenOrganizer-android-$V.apk" release/SHA256SUMS-android.txt release/QA_REPORT_ANDROID.md

@@ -106,3 +106,12 @@ SHA256SUMS.txt
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---------- Android signing & build outputs ----------
+*.jks
+keystore.properties
+*.apk
+*.aab
+android/.gradle/
+android/**/build/
+android/local.properties
