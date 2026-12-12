@@ -175,7 +175,7 @@ jobs:
         env:
           BWO_KEYSTORE_PASSWORD: ${{ secrets.BWO_KEYSTORE_PASSWORD }}
           BWO_KEY_ALIAS: ${{ secrets.BWO_KEY_ALIAS }}
-          BWO_KEY_PASSWORD: ${{ secrets.BWO_KEY_PASSWORD }}
+          BWO_KEY_PASSWORD: ${{ secrets.BWO_KEY_PASSWORD || secrets.BWO_KEYSTORE_PASSWORD }}  # PKCS12: key password = store password
         run: |
           set -uo pipefail
           bad=0
@@ -192,7 +192,7 @@ jobs:
         env:
           BWO_KEYSTORE_PASSWORD: ${{ secrets.BWO_KEYSTORE_PASSWORD }}
           BWO_KEY_ALIAS: ${{ secrets.BWO_KEY_ALIAS }}
-          BWO_KEY_PASSWORD: ${{ secrets.BWO_KEY_PASSWORD }}
+          BWO_KEY_PASSWORD: ${{ secrets.BWO_KEY_PASSWORD || secrets.BWO_KEYSTORE_PASSWORD }}  # PKCS12: key password = store password
         run: ./gradlew --no-daemon :app:assembleRelease
       - name: Verify signature, pinned certificate, version and permissions
         working-directory: android
