@@ -51,6 +51,9 @@ See the *Actions* tab for the authoritative logs. History on the development bra
 * Run 48944776062: compiled; 1 UI test failed (toolbar scrolled out of the list) → fixed with a sticky toolbar.
 * Run 48945328085 (commit `82bd359`): all jobs green after a re-run of a Maven Central rate-limit (HTTP 429) failure.
 * Run 48949064710 (commit `3969f90`, update feature): compile error (`this::fetch` inside a coroutine) → fixed in `596de6b`.
+* Run 48949351994 (commit `d53e9f0`): all jobs green (core, 16 + 2 Robolectric tests, lint, APK builds and permission checks).
+* Release run 48950268569 (`main`, 1.0.0): all gates green; signing stopped as designed because the
+  signing-key secrets are not set yet, so **no APK was published**.
 
 ## 5. Not tested / known risks
 

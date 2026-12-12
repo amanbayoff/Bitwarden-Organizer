@@ -129,6 +129,15 @@ History on the development branch:
   Windows x64 build & EXE validation (FileVersion 1.1.0, frozen self-test with
   24 checks incl. `merge_suggested` / `merge_applied`) ✅; release skipped (branch run).
 
+* Run 48949352009 (commit `d53e9f0`, **v1.2.0**: updates): all jobs green.
+* Release run 48950266757 (`main`, 1.2.0): every gate green, release `v1.2.0`
+  published; the update-channel step then failed (CRLF in `SHA256SUMS.txt`
+  broke the checksum check of the previous release). Fixed in `ccd9a13`; the
+  manifest and the 1.1.0 → 1.2.0 patch (1.1 MB instead of 39 MB) were published
+  by the new *Update channel* workflow (run 48950973383, success). The published
+  manifest + patch were checked with `app/services/updater.py`: rebuilt EXE is
+  byte-identical to the released v1.2.0 EXE.
+
 The release run on `main` repeats every validation job before publishing.
 
 ## 7. Manual testing
