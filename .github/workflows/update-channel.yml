@@ -1,0 +1,86 @@
+# Re-publishes the update manifest (and delta patch) of an EXISTING release, e.g. when the
+# update-channel step of a release run failed. It never builds or changes the release files:
+# it only reads them, verifies their checksums and adds the patch + manifest.
+name: Update channel
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "windows-x64 or android"
+        required: true
+        type: choice
+        options: [windows-x64, android]
+      version:
+        description: "Released version (e.g. 1.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-channel
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Build delta patch and manifest from the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          P: ${{ inputs.platform }}
+          V: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python -m pip install bsdiff4==1.4.4
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad version"; exit 1; }
+          if [ "$P" = windows-x64 ]; then
+            prefix=v; asset() { echo BitwardenOrganizer.exe; }; sums=SHA256SUMS.txt; manifest=desktop.json
+          else
+            prefix=android-v; asset() { echo "BitwardenOrganizer-android-$1.apk"; }; sums=SHA256SUMS-android.txt; manifest=android.json
+          fi
+          fetch() { # tag dir
+            mkdir -p "$2"
+            gh release download "$1" --repo "$GITHUB_REPOSITORY" --dir "$2" --pattern "$(asset "${1#$prefix}")" --pattern "$sums"
+            (cd "$2" && tr -d '\r' < "$sums" | grep " $(asset "${1#$prefix}")\$" | sha256sum -c -)
+          }
+          fetch "$prefix$V" new
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' \
+            | python3 -c "
+          import re,sys
+          pre,v='$prefix',tuple(map(int,'$V'.split('.')))
+          t=[l.strip() for l in sys.stdin if re.fullmatch(re.escape(pre)+r'\d+\.\d+\.\d+',l.strip())]
+          k=lambda s:tuple(map(int,s[len(pre):].split('.')))
+          t=sorted((s for s in t if k(s)<v),key=k); print(t[-1] if t else '')")
+          args=()
+          if [ -n "$prev" ]; then
+            echo "Previous release: $prev"
+            fetch "$prev" prev
+            args=(--previous "${prev#$prefix}=prev/$(asset "${prev#$prefix}")")
+          fi
+          python tools/make_update.py --platform "$P" --version "$V" --new "new/$(asset "$V")" --asset "$(asset "$V")" \
+            --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY" --out update-out "${args[@]}"
+          echo "TAG=$prefix$V" >> "$GITHUB_ENV"
+          echo "MANIFEST=$manifest" >> "$GITHUB_ENV"
+      - name: Publish patch and manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(update-out/*.patch)
+          if [ ${#patches[@]} -gt 0 ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${patches[@]}"
+          fi
+          if ! gh release view update-channel --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create update-channel --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title "Update channel" \
+              --notes "Machine-readable update manifests used by the apps' update check. Not a download page."
+          fi
+          gh release upload update-channel --repo "$GITHUB_REPOSITORY" --clobber "update-out/$MANIFEST"

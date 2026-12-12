@@ -394,7 +394,7 @@ jobs:
             mkdir -p prev
             gh release download "$prev" --repo "$GITHUB_REPOSITORY" --dir prev \
               --pattern BitwardenOrganizer.exe --pattern SHA256SUMS.txt
-            (cd prev && grep ' BitwardenOrganizer.exe$' SHA256SUMS.txt | sha256sum -c -)
+            (cd prev && tr -d '\r' < SHA256SUMS.txt | grep ' BitwardenOrganizer.exe$' | sha256sum -c -)
             args=(--previous "${prev#v}=prev/BitwardenOrganizer.exe")
           fi
           python tools/make_update.py --platform windows-x64 --version "$V" \

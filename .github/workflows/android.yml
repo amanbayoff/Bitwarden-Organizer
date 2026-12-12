@@ -258,7 +258,7 @@ jobs:
             mkdir -p prev
             gh release download "$prev" --repo "$GITHUB_REPOSITORY" --dir prev \
               --pattern "BitwardenOrganizer-android-$pv.apk" --pattern SHA256SUMS-android.txt
-            (cd prev && sha256sum -c SHA256SUMS-android.txt)
+            (cd prev && tr -d '\r' < SHA256SUMS-android.txt | sha256sum -c -)
             args=(--previous "$pv=prev/BitwardenOrganizer-android-$pv.apk")
           fi
           python tools/make_update.py --platform android --version "$V" \
